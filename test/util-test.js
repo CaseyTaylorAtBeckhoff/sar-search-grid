@@ -65,6 +65,19 @@ ok(!!U.parseCorners('hello there').error, 'no positions: error');
 ok(U.parseCorners('   ').empty, 'empty paste ignored');
 ok(U.parseCorners(C4.map(c => c.join(', ')).join('\n')).pts[2].text === '41.36964, -112.078575', 'keeps the pasted wording for each corner');
 
+// Any number of points (an area outline)
+const six = [[41.36, -112.07], [41.37, -112.07], [41.375, -112.075], [41.37, -112.08], [41.36, -112.08], [41.355, -112.075]];
+let rr = U.parseCorners(six.map(c => c.join(', ')).join('\n'), 0);
+ok(rr.pts && rr.pts.length === 6, `6 points one per line: ${rr.error || rr.pts.length}`);
+rr = U.parseCorners(six.map(c => c.join(' ')).join(' '), 0);
+ok(rr.pts && rr.pts.length === 6 && Math.abs(rr.pts[5].lon + 112.075) < 1e-9, '6 points as 12 numbers on one line');
+rr = U.parseCorners(six.map(c => `N${c[0]} W${-c[1]}`).join(' '), 0);
+ok(rr.pts && rr.pts.length === 6, '6 points with N/W on one line');
+rr = U.parseCorners('<kml><coordinates>' + [...six, six[0]].map(c => `${c[1]},${c[0]}`).join(' ') + '</coordinates></kml>', 0);
+ok(rr.pts && rr.pts.length === 6, 'KML ring: closing point dropped');
+ok(/at least 3/.test(U.parseCorners('41.36, -112.07\n41.37, -112.07', 0).error || ''), 'two points: an area needs at least 3');
+ok(U.parseCorners(C4.map(c => c.join(', ')).join('\n')).pts.length === 4, 'corner paste still wants exactly 4');
+
 // Orientation: start corner and pass axis
 const B = [{ lat: 0, lon: 0 }, { lat: 1, lon: 0 }, { lat: 1, lon: 1 }, { lat: 0, lon: 1 }];
 ok(JSON.stringify(U.orient(B, 0, 'A')) === JSON.stringify(B), 'default orientation matches foursided.py order');

@@ -7,9 +7,12 @@ A web page for laying out lawnmower search grids for sidescan sonar boat crews, 
 
 It runs in any modern browser on phones, tablets and laptops. Once a page is open it works with no signal. Nothing is sent to a server.
 
-A second page, **Navigate**, follows a grid (or any GPX/KML route) with the phone's GPS. See [Navigate](#navigate-beta).
+Two more pages sit beside it:
 
-**Live pages:** [Build grid](https://caseytayloratbeckhoff.github.io/sar-search-grid/) · [Navigate](https://caseytayloratbeckhoff.github.io/sar-search-grid/navigate.html)
+- **Plan** splits a search area drawn on a map into numbered zones of four corners each, to hand out and build grids for. See [Plan](#plan-beta).
+- **Navigate** follows a grid (or any GPX/KML route) with the phone's GPS. See [Navigate](#navigate-beta).
+
+**Live pages:** [Plan](https://caseytayloratbeckhoff.github.io/sar-search-grid/plan.html) · [Build grid](https://caseytayloratbeckhoff.github.io/sar-search-grid/) · [Navigate](https://caseytayloratbeckhoff.github.io/sar-search-grid/navigate.html)
 
 > **Test before relying on it.** The .hwr output matches GPSBabel byte for byte, but it has not yet been imported on every unit model. Back up the unit's waypoints, import a test grid, and confirm the route before using it on a search.
 
@@ -50,9 +53,36 @@ Use a phone SD card reader with a full-size SD slot (USB-C, or Lightning for old
 - Waypoint names are cut to 11 characters and route names to 19.
 - HELIX units store up to 2,750 waypoints; the page warns past that.
 
+## Plan (Beta)
+
+The **Plan** page breaks a large search area into zones, each defined by four corners, so the area can be shared out between boats and searched one zone at a time.
+
+### 1. Draw the area
+
+- **Tap the map** to place points around the area, in order. Tap a point to select it, then tap where it should go (or **Delete point**). Tap on a side to add a point there. **Undo** and **Clear** work as you'd expect.
+- Or **Paste points** (one per line, any count, any of the coordinate formats above, or a KML/GPX snippet), **Open KML / GPX** (an area outline from CalTopo or Google Earth; a route or track gives the outline around it), or **Use Build grid area** (the four corners on the Build grid page).
+- The map opens at the phone's location when location is allowed. **Go to** jumps to a typed position.
+
+### 2. Split into zones
+
+- Zones are **1 km × 1 km** by default. Set the **width** and **length** in km, m, mi or ft.
+- **Grid direction:** north-up (default), along the area's longest side (handy for a long lake or river reach), or a custom angle.
+- Zones are labelled like a map grid: rows **A, B, C…** from the top, columns **1, 2, 3…** from the left, with an optional prefix (`WB-B3`). Zones only partly inside the area are drawn dashed.
+- Zones with less than **5%** of their area inside the search area are left out (adjustable); the page says how many were left out and what share of the area the zones cover.
+- **Shift the grid to use as few zones as possible** moves the grid (keeping its size and direction) when that saves zones. Otherwise the grid is centred on the area.
+
+### 3. Use the zones
+
+- Tap a zone (on the map or in the list) to see its four corners in degrees and minutes.
+- **Build grid for this zone** opens Build grid with the zone's corners (starting in the south-west corner, passes running up the zone) and names the route and waypoints after the zone. Set the passes and save the file as usual.
+- **Copy corners** copies them as text that pastes straight into Build grid's **Paste all 4**, or into a message.
+- **Save all zones** as **KML** (zone polygons for CalTopo or Google Earth), **GPX** (each zone as a closed route plus a labelled waypoint at its centre, for chartplotters and Navigate) or **CSV** (every corner, for a spreadsheet).
+
+The plan is kept on the phone and comes back when the page is reopened.
+
 ## Navigate (Beta)
 
-The **Navigate** page follows a route with the phone's GPS: how far off the line you are, which way to steer, and how much of each pass you have covered. Switch between **Build grid** and **Navigate** at the top of either page.
+The **Navigate** page follows a route with the phone's GPS: how far off the line you are, which way to steer, and how much of each pass you have covered. Switch between **Plan**, **Build grid** and **Navigate** at the top of any page.
 
 ### Opening a route
 
@@ -97,13 +127,16 @@ The page is plain HTML and JavaScript with no build tools beyond a small Python 
 |---|---|
 | `index.src.html` | Build grid page: layout and UI code |
 | `navigate.src.html` | Navigate page: layout and UI code |
-| `common.css` | Styles shared by both pages |
-| `map.js` | Zoomable satellite map shared by both pages |
+| `plan.src.html` | Plan page: layout and UI code |
+| `common.css` | Styles shared by all pages |
+| `app-shell.css` | Map-and-panel layout shared by Plan and Navigate |
+| `map.js` | Zoomable satellite map shared by all pages |
 | `grid-core.js` | Grid layout (from the original `foursided.py`) and the GPX and .hwr writers |
 | `util.js` | Coordinate parsing, area geometry, ZIP packaging |
 | `route-io.js` | Reads GPX, KML and KMZ route files |
 | `nav-core.js` | Navigation math: distance off the line, progress, nearest point, pass detection, coverage |
-| `build.py` | Builds `dist/index.html` and `dist/navigate.html` |
+| `zone-core.js` | Splits an area into zones; KML, GPX and CSV of the zones |
+| `build.py` | Builds `dist/index.html`, `dist/plan.html` and `dist/navigate.html` |
 | `test/` | Checks run on every push |
 
 ```sh
@@ -111,9 +144,11 @@ python build.py                 # -> dist/index.html (open it in a browser)
 node test/util-test.js          # coordinate formats, geometry
 node test/verify.js             # grid vs foursided.py, .hwr vs GPSBabel (needs gpsbabel)
 node test/nav-test.js           # route files and navigation math
+node test/zone-test.js          # splitting areas into zones, exports
 python test/deploy_test.py      # Build grid page in phone/tablet/desktop browsers (needs playwright, pillow, gpsbabel)
 python test/navigate_test.py    # Navigate page with a scripted boat, four screen sizes
 python test/longrun_test.py     # 90-minute run played back on a slowed phone
+python test/plan_test.py        # Plan page: drawing, zones, exports, Build grid hand-off, four screen sizes
 ```
 
 Every push to `main` runs all checks in GitHub Actions and publishes to GitHub Pages only if they pass. Screenshots from the browser checks are saved with each run.

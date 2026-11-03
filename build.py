@@ -2,6 +2,7 @@
 
 dist/index.html     -> grid builder, standalone page for GitHub Pages or opening locally
 dist/navigate.html  -> Navigate page (follow a route with the phone's GPS)
+dist/plan.html      -> Plan page (draw an area and split it into search zones)
 dist/sar-grid.html  -> grid builder as a body fragment for the claude.ai artifact
 """
 from pathlib import Path
@@ -9,6 +10,8 @@ from pathlib import Path
 here = Path(__file__).parent
 PARTS = {
     "/*__COMMON_CSS__*/": "common.css",
+    "/*__APP_SHELL_CSS__*/": "app-shell.css",
+    "/*__ZONE_CORE__*/": "zone-core.js",
     "/*__GRID_CORE__*/": "grid-core.js",
     "/*__UTIL__*/": "util.js",
     "/*__MAP__*/": "map.js",
@@ -40,6 +43,7 @@ dist.mkdir(exist_ok=True)
 builder = assemble("index.src.html")
 (dist / "sar-grid.html").write_text(builder)
 (dist / "index.html").write_text(SKELETON + builder + "\n</body>\n</html>\n")
-if (here / "navigate.src.html").exists():
-    (dist / "navigate.html").write_text(SKELETON + assemble("navigate.src.html") + "\n</body>\n</html>\n")
+for name in ("navigate", "plan"):
+    if (here / f"{name}.src.html").exists():
+        (dist / f"{name}.html").write_text(SKELETON + assemble(f"{name}.src.html") + "\n</body>\n</html>\n")
 print("built", sorted(p.name for p in dist.iterdir()))

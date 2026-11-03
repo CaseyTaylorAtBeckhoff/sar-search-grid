@@ -10,7 +10,8 @@
 
 <div class="wrap">
   <nav class="appnav" id="appnav" aria-label="App sections">
-    <a href="./" aria-current="page">Build grid</a>
+    <a href="plan.html">Plan <span class="beta">Beta</span></a>
+    <a href="./" aria-current="page"><span class="long">Build grid</span><span class="short">Grid</span></a>
     <a href="navigate.html">Navigate <span class="beta">Beta</span></a>
   </nav>
   <header class="top">
@@ -380,6 +381,7 @@
     try {
       localStorage.setItem('sar-grid-route', JSON.stringify({
         name: state.routeName || 'Grid', passes, savedAt: Date.now(), units: state.units,
+        corners: base.map(c => ({ lat: +c.lat.toFixed(7), lon: +c.lon.toFixed(7) })),
         points: pts.map((p, i) => ({ lat: +p.lat.toFixed(7), lon: +p.lon.toFixed(7), name: hwr.names[i] }))
       }));
     } catch (e) { /* storage unavailable */ }
@@ -881,5 +883,19 @@
   }
 
   update();
+
+  // A zone sent from the Plan page ("Build grid for this zone"): fill its corners and names.
+  if (location.hash === '#zone') {
+    let z = null;
+    try { z = JSON.parse(localStorage.getItem('sar-plan-handoff') || 'null'); localStorage.removeItem('sar-plan-handoff'); } catch (e) { /* storage unavailable */ }
+    history.replaceState(null, '', location.pathname);
+    if (z && Array.isArray(z.corners) && z.corners.length === 4) {
+      state.routeName = z.name; $('rname').value = z.name;
+      state.prefix = z.prefix; $('prefix').value = z.prefix;
+      state.start = 0; state.axis = 'A';
+      fillCorners(z.corners.map(c => ({ text: c.lat.toFixed(6) + ', ' + c.lon.toFixed(6) })));
+      $('notes').insertAdjacentHTML('afterbegin', `<div class="note info">Corners filled from zone ${esc(z.label)} on the Plan page. Set the passes, then save the file.</div>`);
+    }
+  }
 })();
 </script>

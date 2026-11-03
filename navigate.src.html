@@ -5,19 +5,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@600;700&display=swap">
 <style>
 /*__COMMON_CSS__*/
+/*__APP_SHELL_CSS__*/
 </style>
 <style>
-/* Layout: a one-screen app. Phone: map on top, panel below it. Wide screens: map left, panel right.
-   The app sits in a fixed box so the page itself never scrolls while navigating. */
-.app {
-  position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr);
-  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg);
-}
-.topbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
-  padding-block: 8px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
-  border-bottom: 1px solid var(--line); background: var(--surface);
-}
 .gps-chip {
   font: 600 12px/1 var(--font-data); padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line);
   color: var(--muted); background: var(--sunken); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -26,38 +16,7 @@
 .gps-chip.good i { background: var(--ok); }
 .gps-chip.fair i { background: var(--warn); }
 .gps-chip.bad i { background: var(--bad); }
-@media (max-width: 480px) {
-  .topbar { flex-wrap: nowrap; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
-  .topbar .appnav a { font-size: 13px; padding: 8px 10px; gap: 4px; }
-  .gps-chip { padding: 7px 8px; font-size: 11px; }
-}
-.main { display: grid; grid-template-rows: minmax(160px, 1fr) auto; min-height: 0; }
-@media (min-width: 900px) {
-  .main { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) 400px; }
-}
-.mapbox { position: relative; min-height: 0; background: var(--water); }
-#nav-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--water); touch-action: none; }
-.mapbox .map-ctl { left: max(10px, env(safe-area-inset-left, 0px)); }
-.map-ctl button.follow { font: 600 11px/1 var(--font-body); }
-.map-ctl button.follow[aria-pressed="true"] { color: var(--accent); }
-.mapbox .credit {
-  position: absolute; right: max(8px, env(safe-area-inset-right, 0px)); bottom: 8px; padding: 4px 8px; min-height: 0;
-  background: var(--surface); border-radius: 6px; opacity: 0.9;
-}
-.mapbox .credit:empty { display: none; }
-.panel {
-  background: var(--surface); border-top: 1px solid var(--line); overflow-y: auto; max-height: 52vh;
-  padding-block: 14px 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  display: grid; align-content: start; gap: 12px;
-}
-@media (min-width: 900px) {
-  .panel { border-top: 0; border-left: 1px solid var(--line); max-height: none; }
-}
-.panel h2 { font: 700 22px/1.1 var(--font-display); margin: 0; letter-spacing: 0.01em; }
-.panel h3 { font: 600 12px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 4px 0 0; }
-.panel p { margin: 0; }
-.panel .btns { display: grid; gap: 10px; }
-.panel button.primary, .panel button.secondary { width: 100%; }
+@media (max-width: 480px) { .gps-chip { padding: 7px 8px; font-size: 11px; } }
 .route-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .route-head h2 { overflow-wrap: anywhere; min-width: 0; }
 .route-sum { color: var(--muted); font-size: 14px; }
@@ -72,11 +31,9 @@ button.startopt::after { content: "›"; grid-column: 2; grid-row: 1 / span 2; f
 button.startopt:hover:not(:disabled) { background: var(--sunken); }
 button.startopt:disabled { opacity: 0.5; cursor: not-allowed; }
 button.startopt.pick { border-color: var(--accent); }
-.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 select.cand { width: 100%; }
 .drop-hint { border: 2px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); font-size: 13px; }
 .app.dragover .drop-hint { border-color: var(--accent); color: var(--accent); }
-.status.warn { color: var(--warn); }
 
 .map-svg .rt-halo { stroke: var(--image-halo); stroke-linecap: round; fill: none; opacity: 0; }
 #nav-map.sat .rt-halo { opacity: 1; }
@@ -175,7 +132,8 @@ button.sound[aria-pressed="true"] { background: var(--ok); color: #ffffff; borde
 <div class="app" id="app">
   <div class="topbar">
     <nav class="appnav" aria-label="App sections">
-      <a href="./">Build grid</a>
+      <a href="plan.html">Plan <span class="beta">Beta</span></a>
+      <a href="./"><span class="long">Build grid</span><span class="short">Grid</span></a>
       <a href="navigate.html" aria-current="page">Navigate <span class="beta">Beta</span></a>
     </nav>
     <span class="gps-chip" id="gps-chip" role="status" aria-live="polite"><i></i><span id="gps-text">GPS off</span></span>

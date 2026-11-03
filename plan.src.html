@@ -1,0 +1,682 @@
+<title>Sidescan Plan</title>
+<meta name="description" content="Draw a search area on a satellite map and split it into numbered search zones, each defined by four corners.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@600;700&display=swap">
+<style>
+/*__COMMON_CSS__*/
+/*__APP_SHELL_CSS__*/
+</style>
+<style>
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.steps button { min-height: 44px; font-size: 15px; }
+.steps button b { font: 700 13px/1 var(--font-data); margin-right: 6px; opacity: 0.8; }
+.area-msg { font: 600 15px/1.35 var(--font-body); }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.row2 > :only-child { grid-column: 1 / -1; }
+.area-sum { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.area-sum.err { color: var(--bad); font-weight: 600; }
+.goto { display: flex; gap: 6px; }
+.goto input { flex: 1; min-width: 0; }
+.zsum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.zsum b { font: 700 34px/1 var(--font-display); letter-spacing: 0.01em; }
+.zsum span { color: var(--muted); font-size: 14px; }
+.sizes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr); gap: 8px; align-items: end; }
+.dir { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dir input { width: 90px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+.inline-num { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.inline-num input { width: 72px; }
+.zone-card { border: 2px solid var(--accent); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.zone-card h3 { color: var(--ink); font: 700 20px/1 var(--font-display); text-transform: none; letter-spacing: 0.01em; margin: 0; }
+.zone-card .corners-list { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font: 400 14px/1.45 var(--font-data); }
+.zone-card dt { font-weight: 600; color: var(--muted); }
+.zone-card dd { margin: 0; overflow-wrap: anywhere; }
+.zchips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; padding: 2px; }
+.zchips button {
+  font: 600 13px/1 var(--font-data); min-width: 48px; min-height: 38px; padding: 0 8px; border-radius: 8px; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.zchips button.part { border-style: dashed; }
+.zchips button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.exports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.exports button {
+  display: grid; gap: 3px; text-align: left; padding: 10px; border-radius: 8px; cursor: pointer; min-height: 56px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); font: 600 15px/1.1 var(--font-body);
+}
+.exports button small { font: 400 11px/1.25 var(--font-body); color: var(--muted); }
+.exports button:hover:not(:disabled), .zchips button:hover:not([aria-pressed="true"]) { background: var(--sunken); }
+@media (hover: none) { .zchips button:hover:not([aria-pressed="true"]) { background: var(--surface); } }
+.exports button:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 380px) { .exports { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.map-svg .pl-area { fill: var(--accent); fill-opacity: 0.08; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }
+.map-svg .pl-area.bad { stroke: var(--bad); stroke-dasharray: 8 5; }
+.map-svg .pl-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.map-svg .pl-zone { fill: var(--surface); fill-opacity: 0.12; stroke: var(--ink); stroke-width: 1.5; }
+#plan-map.sat .pl-zone { stroke: var(--on-image); fill: #000000; fill-opacity: 0.12; }
+.map-svg .pl-zone.part { stroke-dasharray: 5 4; }
+.map-svg .pl-zone.sel { fill: var(--accent); fill-opacity: 0.32; stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+.map-svg.drawing .pl-zone { opacity: 0.55; }
+.map-svg .pl-zl { font: 600 13px var(--font-data); fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
+#plan-map.sat .pl-zl { fill: var(--on-image); stroke: var(--image-halo); }
+.map-svg .pl-zl.sel { font-size: 16px; font-weight: 700; }
+.map-svg .pl-v { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.map-svg .pl-v.sel { fill: var(--accent); stroke: var(--surface); }
+.map-svg .pl-vn { font: 700 11px var(--font-data); fill: var(--ink); text-anchor: middle; pointer-events: none; }
+.map-svg .pl-vn.sel { fill: var(--on-accent); }
+.map-svg .me-acc { fill: #2f7de1; fill-opacity: 0.15; stroke: #2f7de1; stroke-opacity: 0.5; }
+.map-svg .me { fill: #2f7de1; stroke: #ffffff; stroke-width: 3; }
+#plan-map { cursor: crosshair; }
+#plan-map.dragging { cursor: grabbing; }
+.map-ctl button.me-btn { color: var(--accent); }
+</style>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <nav class="appnav" aria-label="App sections">
+      <a href="plan.html" aria-current="page">Plan <span class="beta">Beta</span></a>
+      <a href="./"><span class="long">Build grid</span><span class="short">Grid</span></a>
+      <a href="navigate.html">Navigate <span class="beta">Beta</span></a>
+    </nav>
+  </div>
+
+  <div class="main">
+    <div class="mapbox">
+      <svg id="plan-map" class="map-svg drawing" role="img" aria-label="Map of the search area and zones"></svg>
+      <div class="map-ctl" role="group" aria-label="Map controls">
+        <button type="button" id="pl-zin" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" id="pl-zout" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <button type="button" id="pl-fit" class="fit" aria-label="Fit the area" title="Fit the area">Fit</button>
+        <button type="button" id="pl-me" class="me-btn" aria-label="Go to my location" title="Go to my location"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
+      </div>
+      <div class="credit" id="pl-credit"></div>
+    </div>
+
+    <aside class="panel" id="panel">
+      <div class="seg steps" role="group" aria-label="Planning step">
+        <button type="button" data-step="area" id="step-area"><b>1</b>Area</button>
+        <button type="button" data-step="zones" id="step-zones"><b>2</b>Zones</button>
+      </div>
+
+      <!-- Step 1: draw the area -->
+      <section id="p-area" class="btns" aria-labelledby="h-area">
+        <h2 id="h-area">Search area</h2>
+        <p class="area-msg" id="area-msg" aria-live="polite"></p>
+        <div class="row3">
+          <button type="button" class="pk-btn" id="a-undo">Undo</button>
+          <button type="button" class="pk-btn" id="a-del">Delete point</button>
+          <button type="button" class="pk-btn" id="a-clear">Clear</button>
+        </div>
+        <p class="area-sum" id="area-sum"></p>
+        <button type="button" class="primary" id="to-zones">Split into zones<small id="to-zones-desc">Draw at least 3 points first</small></button>
+        <h3>Other ways to set the area</h3>
+        <div class="corner-tools">
+          <button type="button" class="tool" id="paste-open" aria-expanded="false" aria-controls="paste-panel">Paste points</button>
+          <button type="button" class="tool" id="file-open">Open KML / GPX</button>
+          <button type="button" class="tool" id="use-grid" hidden>Use Build grid area</button>
+        </div>
+        <div class="paste-panel" id="paste-panel" hidden>
+          <label class="lbl" for="paste-box">Points around the area</label>
+          <textarea id="paste-box" rows="5" spellcheck="false" autocomplete="off" placeholder="41.3650, -112.0735&#10;41.3696, -112.0735&#10;41.3696, -112.0786&#10;41.3650, -112.0786"></textarea>
+          <p class="hint">One point per line, in order around the area. Decimal, degrees + minutes or DMS; a KML or GPX snippet works too.</p>
+          <div class="status" id="paste-status" role="status" aria-live="polite"></div>
+        </div>
+        <form class="goto" id="goto">
+          <label class="sr" for="goto-in">Go to position</label>
+          <input type="text" id="goto-in" placeholder="Go to lat, lon" autocomplete="off" spellcheck="false">
+          <button type="submit" class="pk-btn">Go</button>
+        </form>
+        <div class="status" id="area-status" role="status" aria-live="polite"></div>
+      </section>
+
+      <!-- Step 2: zones -->
+      <section id="p-zones" class="btns" hidden aria-labelledby="h-zones">
+        <h2 id="h-zones" class="sr">Search zones</h2>
+        <div class="zsum"><b id="z-count">–</b><span id="z-desc"></span></div>
+        <div class="notes" id="z-notes"></div>
+
+        <div class="zone-card" id="zone-card" hidden>
+          <h3 id="zc-title"></h3>
+          <dl class="corners-list" id="zc-corners"></dl>
+          <p class="hint" id="zc-inside"></p>
+          <button type="button" class="primary" id="zc-build">Build grid for this zone<small>Opens Build grid with these four corners</small></button>
+          <div class="row2">
+            <button type="button" class="pk-btn" id="zc-copy">Copy corners</button>
+            <button type="button" class="pk-btn" id="zc-close">Close</button>
+          </div>
+          <div class="status" id="zc-status" role="status" aria-live="polite"></div>
+        </div>
+        <p class="hint" id="zc-hint">Tap a zone on the map, or below, to see its corners and build a search grid for it.</p>
+        <div class="zchips" id="z-chips" role="group" aria-label="Zones"></div>
+
+        <h3>Zone size</h3>
+        <div class="sizes">
+          <div><label class="lbl" for="z-w">Width</label><input type="number" id="z-w" min="0" step="any" inputmode="decimal"></div>
+          <div><label class="lbl" for="z-h">Length</label><input type="number" id="z-h" min="0" step="any" inputmode="decimal"></div>
+          <div><label class="lbl" for="z-units">Units</label><select id="z-units"><option value="km">km</option><option value="m">m</option><option value="mi">mi</option><option value="ft">ft</option></select></div>
+        </div>
+        <p class="hint" id="size-hint">Length runs up the grid (north when north-up).</p>
+        <h3>Grid direction</h3>
+        <div class="dir">
+          <div class="seg" role="group" aria-label="Grid direction">
+            <button type="button" data-dir="north">North-up</button>
+            <button type="button" data-dir="long">Along longest side</button>
+            <button type="button" data-dir="custom">Custom</button>
+          </div>
+          <label class="sr" for="z-angle">Grid direction in degrees</label>
+          <input type="number" id="z-angle" step="1" inputmode="numeric" hidden>
+        </div>
+        <div class="row2">
+          <div><label class="lbl" for="z-min">Leave out zones under</label><div class="inline-num"><input type="number" id="z-min" min="0" max="100" step="1" inputmode="numeric"><span>% inside the area</span></div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="z-fewest"><span>Shift the grid to use as few zones as possible</span></label>
+        <div class="row2">
+          <div><label class="lbl" for="z-name">Plan name</label><input type="text" id="z-name" maxlength="40" autocomplete="off"></div>
+          <div><label class="lbl" for="z-prefix">Zone prefix</label><input type="text" id="z-prefix" maxlength="5" autocomplete="off" placeholder="none"></div>
+        </div>
+
+        <h3>Save all zones</h3>
+        <div class="exports">
+          <button type="button" id="x-kml">KML<small>CalTopo, Google Earth</small></button>
+          <button type="button" id="x-gpx">GPX<small>Chartplotters, Navigate</small></button>
+          <button type="button" id="x-csv">CSV<small>Spreadsheet list of corners</small></button>
+          <button type="button" id="x-share" hidden>Share…<small>KML and GPX</small></button>
+        </div>
+        <div class="status" id="x-status" role="status" aria-live="polite"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+<input type="file" id="file-in" accept=".kml,.kmz,.gpx,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml" hidden>
+
+<script>
+/*__UTIL__*/
+</script>
+<script>
+/*__MAP__*/
+</script>
+<script>
+/*__ROUTE_IO__*/
+</script>
+<script>
+/*__ZONE_CORE__*/
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const U = window.GridUtil, M = window.SarMap, IO = window.RouteIO, Z = window.ZoneCore;
+  const UNIT = { km: 1000, m: 1, mi: 1609.344, ft: 0.3048 };
+
+  // ---------- Saved state ----------
+  const KEY = 'sar-plan-v1';
+  const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const saved = load(KEY) || {};
+  const st = Object.assign({
+    area: [], step: 'area', sel: null,
+    w: 1000, h: 1000, units: 'km', dir: 'north', angle: 0, minPct: 5, fewest: false, name: 'Search area', prefix: ''
+  }, saved);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ } };
+
+  const app = { hist: [], vsel: null, res: null, me: null, error: '' };
+
+  // ---------- Formatting ----------
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const trim = v => String(+v.toFixed(v < 10 ? 3 : v < 100 ? 2 : 1));
+  const inUnits = m => trim(m / UNIT[st.units]);
+  function fmtLen(m) {
+    const imp = st.units === 'mi' || st.units === 'ft';
+    if (imp) return m >= 1609.344 * 0.5 ? (m / 1609.344).toFixed(2) + ' mi' : Math.round(m / 0.3048).toLocaleString() + ' ft';
+    return m >= 1000 ? (m / 1000).toFixed(2).replace(/\.?0+$/, '') + ' km' : Math.round(m) + ' m';
+  }
+  function fmtArea(m2) {
+    if (st.units === 'mi' || st.units === 'ft') return (m2 / 2589988.11).toFixed(m2 < 2.6e6 ? 3 : 2) + ' sq mi';
+    return m2 >= 1e5 ? (m2 / 1e6).toFixed(m2 < 1e7 ? 2 : 1) + ' km²' : Math.round(m2).toLocaleString() + ' m²';
+  }
+  const sizeText = () => st.w === st.h ? `${inUnits(st.w)} ${st.units}` : `${inUnits(st.w)} × ${inUnits(st.h)} ${st.units}`;
+  const sizeLabel = () => sizeText() + ' zones';
+  const zoneName = z => (st.prefix ? st.prefix + '-' : '') + z.label;
+  const slug = s => (s || 'zones').trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'zones';
+  function status(id, msg, kind) { const s = $(id); s.textContent = msg || ''; s.className = 'status' + (kind ? ' ' + kind : ''); }
+
+  // ---------- Geometry helpers ----------
+  const proj = ref => Z.projector(ref);
+  function perimeter(pts) {
+    if (pts.length < 2) return 0;
+    const P = proj(pts[0]);
+    let d = 0;
+    for (let i = 0; i < pts.length; i++) {
+      if (i === pts.length - 1 && pts.length < 3) break;
+      const a = P.fwd(pts[i]), b = P.fwd(pts[(i + 1) % pts.length]);
+      d += Math.hypot(b.x - a.x, b.y - a.y);
+    }
+    return d;
+  }
+  function pointInPoly(p, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+  function segDist(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1e-9;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2));
+    return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+  }
+  // Outline around a set of points (for routes and tracks opened as an area).
+  function hull(pts) {
+    const P = proj(pts[0]);
+    const q = pts.map(p => Object.assign(P.fwd(p), { p })).sort((a, b) => a.x - b.x || a.y - b.y);
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lo = [], up = [];
+    for (const v of q) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], v) <= 0) lo.pop(); lo.push(v); }
+    for (const v of q.slice().reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], v) <= 0) up.pop(); up.push(v); }
+    return lo.slice(0, -1).concat(up.slice(0, -1)).map(v => ({ lat: v.p.lat, lon: v.p.lon }));
+  }
+
+  // ---------- Zones ----------
+  function recompute() {
+    app.res = null; app.error = '';
+    if (st.area.length >= 3) {
+      const angle = st.dir === 'north' ? 0 : st.dir === 'long' ? Z.longestSideAngle(st.area) : (+st.angle || 0);
+      const r = Z.makeZones(st.area, { w: st.w, h: st.h, angle, minPct: st.minPct, fewest: st.fewest });
+      if (r.error) app.error = r.error; else app.res = r;
+    }
+    if (app.res && st.sel && !app.res.zones.some(z => z.label === st.sel)) st.sel = null;
+    if (!app.res) st.sel = null;
+  }
+
+  // ---------- Map ----------
+  const svg = $('plan-map');
+  function drawPlan(ctx) {
+    const { S } = ctx, f = n => n.toFixed(1);
+    let vp = '';
+    const res = app.res;
+    if (res) {
+      let labels = '';
+      const zpx = Math.min(st.w, st.h) / ctx.mPerPx;
+      res.zones.forEach(z => {
+        const xy = z.corners.map(S), on = z.label === st.sel;
+        vp += `<polygon data-z="${esc(z.label)}" class="pl-zone${z.overlap < 0.999 ? ' part' : ''}${on ? ' sel' : ''}" points="${xy.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/>`;
+        if (zpx > 30 || on) {
+          const c = S(z.center);
+          labels += `<text class="pl-zl${on ? ' sel' : ''}" x="${f(c[0])}" y="${f(c[1] + 4.5)}">${esc(zpx > 54 ? zoneName(z) : z.label)}</text>`;
+        }
+      });
+      vp += labels;
+    }
+    const a = st.area.map(S);
+    if (a.length >= 3) vp += `<polygon class="pl-area${app.error ? ' bad' : ''}" points="${a.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/>`;
+    else if (a.length === 2) vp += `<polyline class="pl-line" points="${a.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/>`;
+    if (st.step === 'area') {
+      a.forEach((p, i) => {
+        const on = i === app.vsel ? ' sel' : '';
+        vp += `<circle class="pl-v${on}" cx="${f(p[0])}" cy="${f(p[1])}" r="${on ? 12 : 10}"/><text class="pl-vn${on}" x="${f(p[0])}" y="${f(p[1] + 4)}">${i + 1}</text>`;
+      });
+    }
+    if (app.me) {
+      const p = S(app.me);
+      vp += `<circle class="me-acc" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(Math.max(9, app.me.acc / ctx.mPerPx))}"/><circle class="me" cx="${f(p[0])}" cy="${f(p[1])}" r="7"/>`;
+    }
+    const unitsForBar = st.units === 'km' || st.units === 'm' ? 'm' : 'ft';
+    return { vp, fixed: M.scaleBarSvg(ctx, unitsForBar) };
+  }
+
+  const map = M.createMap(svg, {
+    size: () => { const r = svg.getBoundingClientRect(); const W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height)); return { W, H, mapH: H }; },
+    pad: () => ({ l: 64, r: 30, t: 30, b: 50 }),
+    zoomLimits: r => [r.W / 256, r.mPerK / 0.25],
+    maxFitMPerPx: 3,
+    touch: 'pointer', dblclickZoom: false, maxTiles: 120,
+    controls: { zin: $('pl-zin'), zout: $('pl-zout'), fit: $('pl-fit') },
+    credit: msg => { $('pl-credit').textContent = /^No satellite/.test(msg) ? 'No imagery (offline)' : /^Satellite imagery isn't/.test(msg) ? 'No imagery here' : msg; },
+    imagery: () => !M.imageryBlocked(),
+    draw: drawPlan,
+    onTap: ll => (st.step === 'area' ? tapArea(ll) : tapZone(ll)),
+    after: m => { $('pl-fit').disabled = !m.view; }
+  });
+  function bounds() {
+    if (app.res && st.step === 'zones') return app.res.zones.flatMap(z => z.corners).concat(st.area);
+    if (st.area.length) return st.area.slice();
+    if (app.me) return [app.me];
+    return null;
+  }
+  function fitMap() {
+    const b = bounds();
+    if (b) { map.setBounds(b); map.render(true); }
+  }
+  // Redraw markers without moving the map; refit only when asked.
+  function redraw() { if (map.rendered) map.redrawOverlay(); else fitMap(); }
+  const pxPerM = () => map.rendered ? (map.rendered.k * map.live.s) / map.rendered.mPerK : 1;
+
+  // ---------- Drawing the area ----------
+  function pushHist() { app.hist.push(st.area.map(p => ({ lat: p.lat, lon: p.lon }))); if (app.hist.length > 200) app.hist.shift(); }
+  function areaChanged() { recompute(); save(); syncAll(); redraw(); }
+  function tapArea(ll) {
+    const P = proj(ll), here = P.fwd(ll), k = pxPerM();
+    const xy = st.area.map(P.fwd);
+    // Near a point: select it (tap it again to let go).
+    let vi = -1, vd = Infinity;
+    xy.forEach((q, i) => { const d = Math.hypot(q.x - here.x, q.y - here.y) * k; if (d < vd) { vd = d; vi = i; } });
+    if (vi >= 0 && vd <= 22) { app.vsel = app.vsel === vi ? null : vi; syncArea(); redraw(); return; }
+    pushHist();
+    if (app.vsel !== null) {
+      // A point is selected: move it here.
+      st.area[app.vsel] = { lat: ll.lat, lon: ll.lon };
+      status('area-status', `Moved point ${app.vsel + 1}.`);
+      app.vsel = null;
+    } else {
+      // Near a side of the outline: add the point into that side; otherwise after the last point.
+      let ei = -1, ed = Infinity;
+      if (xy.length >= 3) xy.forEach((q, i) => { const d = segDist(here, q, xy[(i + 1) % xy.length]) * k; if (d < ed) { ed = d; ei = i; } });
+      if (ei >= 0 && ed <= 16) { st.area.splice(ei + 1, 0, { lat: ll.lat, lon: ll.lon }); status('area-status', `Added point ${ei + 2} on the side between points ${ei + 1} and ${(ei + 1) % (xy.length) + 1}.`); }
+      else { st.area.push({ lat: ll.lat, lon: ll.lon }); status('area-status', ''); }
+    }
+    areaChanged();
+  }
+  function tapZone(ll) {
+    if (!app.res) return;
+    const P = proj(ll), here = P.fwd(ll);
+    const z = app.res.zones.find(zz => pointInPoly(here, zz.corners.map(P.fwd)));
+    selectZone(z ? (z.label === st.sel ? null : z.label) : null, false);
+  }
+  $('a-undo').addEventListener('click', () => {
+    if (!app.hist.length) return;
+    st.area = app.hist.pop(); app.vsel = null;
+    status('area-status', 'Undone.');
+    areaChanged();
+  });
+  $('a-del').addEventListener('click', () => {
+    if (app.vsel === null) return;
+    pushHist();
+    const n = app.vsel + 1;
+    st.area.splice(app.vsel, 1); app.vsel = null;
+    status('area-status', `Deleted point ${n}.`);
+    areaChanged();
+  });
+  $('a-clear').addEventListener('click', () => {
+    if (!st.area.length) return;
+    pushHist(); st.area = []; app.vsel = null;
+    status('area-status', 'Cleared. Undo brings the area back.');
+    areaChanged();
+  });
+
+  function setArea(pts, msg) {
+    pushHist();
+    st.area = pts.map(p => ({ lat: p.lat, lon: p.lon }));
+    app.vsel = null; st.sel = null;
+    recompute(); save(); syncAll();
+    fitMap();
+    status('area-status', msg, 'ok');
+  }
+
+  // Paste
+  $('paste-open').addEventListener('click', () => {
+    const open = $('paste-panel').hidden;
+    $('paste-panel').hidden = !open;
+    $('paste-open').setAttribute('aria-expanded', String(open));
+    if (open) $('paste-box').focus();
+  });
+  $('paste-box').addEventListener('input', e => {
+    const r = U.parseCorners(e.target.value, 0);
+    if (r.empty) { status('paste-status', ''); return; }
+    if (r.error) { status('paste-status', r.error, 'err'); return; }
+    status('paste-status', `Read ${r.pts.length} points.`, 'ok');
+    setArea(r.pts, `Area set from ${r.pts.length} pasted points.`);
+  });
+
+  // Open a file: an outline if it has one, else points, else the outline around a route or track.
+  $('file-open').addEventListener('click', () => { $('file-in').value = ''; $('file-in').click(); });
+  $('file-in').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    status('area-status', `Opening ${file.name}…`);
+    const res = await IO.readRouteFile(file.name, new Uint8Array(await file.arrayBuffer()), IO.inflateRawBrowser);
+    if (res.error) { status('area-status', `${file.name}: ${res.error}`, 'err'); return; }
+    const c = res.candidates;
+    const outline = c.find(x => x.kind === 'outline'), points = c.find(x => x.kind === 'points' && x.points.length >= 3);
+    const pick = outline || points || c[0];
+    let pts = outline || points ? pick.points.slice() : hull(pick.points);
+    const first = pts[0], lastP = pts[pts.length - 1];
+    if (pts.length > 3 && Math.abs(first.lat - lastP.lat) < 1e-7 && Math.abs(first.lon - lastP.lon) < 1e-7) pts = pts.slice(0, -1);   // closed ring
+    if (pts.length < 3) { status('area-status', `${file.name}: ${pick.name} has fewer than 3 points.`, 'err'); return; }
+    const more = c.filter(x => x.kind === 'outline').length;
+    if (!st.name || st.name === 'Search area') st.name = pick.name && !/^(Item|Points|Route|Track) \d*$/.test(pick.name) ? pick.name.replace(/ area$/, '') : st.name;
+    setArea(pts, `Area from ${file.name}: ${outline ? `outline "${pick.name}"` : points ? `${pts.length} points` : `outline around "${pick.name}"`}` +
+      (more > 1 ? ` (first of ${more} areas in the file)` : '') + '.');
+  });
+
+  // The four corners from Build grid
+  function gridArea() {
+    const g = load('sar-grid-route');
+    return g && Array.isArray(g.corners) && g.corners.length === 4 ? g : null;
+  }
+  $('use-grid').addEventListener('click', () => { const g = gridArea(); if (g) setArea(g.corners, `Area set to the four corners of "${g.name}" from Build grid.`); });
+
+  // Go to a position / my location
+  $('goto').addEventListener('submit', e => {
+    e.preventDefault();
+    const p = U.parseCoord($('goto-in').value);
+    if (p.empty) return;
+    if (p.error) { status('area-status', `Go to: ${p.error}.`, 'err'); return; }
+    map.centerOn(p, 3);
+    status('area-status', `Centered on ${U.fmtPos(p)}.`, 'ok');
+  });
+  function locate(auto) {
+    if (!navigator.geolocation) { if (!auto) status('area-status', "This device can't share its location.", 'err'); return; }
+    if (!auto) status('area-status', 'Finding your location…');
+    navigator.geolocation.getCurrentPosition(pos => {
+      app.me = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy || 0 };
+      if (auto && st.area.length) { redraw(); return; }
+      map.centerOn(app.me, 3);
+      status('area-status', `Centered on your location (±${fmtLen(app.me.acc)}).`, 'ok');
+    }, err => {
+      if (!auto) status('area-status', err && err.code === 1 ? 'Location access was denied. Allow location for this site, or move the map by hand.' : "Couldn't get your location.", 'err');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
+  }
+  $('pl-me').addEventListener('click', () => locate(false));
+
+  // ---------- Zones step ----------
+  function selectZone(label, centre) {
+    st.sel = label;
+    save(); syncZones();
+    // Show the zone's details (they sit above the list, which may be scrolled).
+    if (label) $('zone-card').scrollIntoView({ block: 'nearest' });
+    const z = label && app.res.zones.find(zz => zz.label === label);
+    if (z && centre && map.rendered) {
+      // Bring the zone into view if it is off screen.
+      const r = map.rendered, k = r.k * map.live.s;
+      const m = M.mercator(z.center), x = r.ox * map.live.s + map.live.tx + m.x * k, y = r.oy * map.live.s + map.live.ty + m.y * k;
+      if (x < 0 || y < 0 || x > r.W || y > r.H) map.centerOn(z.center);
+    }
+    redraw();
+  }
+  const ddmPair = p => `${Z.ddm(p.lat, true)}  ${Z.ddm(p.lon, false)}`;
+  const zoneText = z => z.corners.map((p, i) => `Zone ${zoneName(z)} ${Z.CORNER[i]}: ${ddmPair(p)}`).join('\n');
+
+  $('zc-build').addEventListener('click', () => {
+    const z = app.res && app.res.zones.find(zz => zz.label === st.sel);
+    if (!z) return;
+    const name = (st.prefix ? zoneName(z) : 'Zone ' + z.label);
+    const handoff = {
+      label: zoneName(z), name, prefix: zoneName(z).slice(0, 9) + '-',
+      // SW, NW, NE, SE: start in the south-west corner with passes running up the zone.
+      corners: [z.corners[3], z.corners[0], z.corners[1], z.corners[2]]
+    };
+    try { localStorage.setItem('sar-plan-handoff', JSON.stringify(handoff)); }
+    catch (e) { status('zc-status', "Couldn't pass the zone to Build grid (storage blocked). Copy the corners instead.", 'err'); return; }
+    location.href = './#zone';
+  });
+  $('zc-copy').addEventListener('click', async () => {
+    const z = app.res && app.res.zones.find(zz => zz.label === st.sel);
+    if (!z) return;
+    const text = zoneText(z);
+    try { await navigator.clipboard.writeText(text); status('zc-status', 'Corners copied. Paste them into "Paste all 4" on Build grid, or a message.', 'ok'); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (_) { /* ignore */ }
+      ta.remove();
+      status('zc-status', ok ? 'Corners copied.' : "Couldn't copy here. Select the corners above instead.", ok ? 'ok' : 'err');
+    }
+  });
+  $('zc-close').addEventListener('click', () => selectZone(null));
+  $('z-chips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-z]');
+    if (b) selectZone(b.dataset.z === st.sel ? null : b.dataset.z, true);
+  });
+
+  // Settings
+  function readSize(id, key) {
+    const v = parseFloat($(id).value);
+    if (!(v > 0)) return;
+    const m = v * UNIT[st.units];
+    if (m < 10 || m > 100000) { status('x-status', 'Zone sides must be between 10 m and 100 km.', 'err'); return; }
+    st[key] = m; status('x-status', '');
+    settingsChanged();
+  }
+  $('z-w').addEventListener('input', () => readSize('z-w', 'w'));
+  $('z-h').addEventListener('input', () => readSize('z-h', 'h'));
+  $('z-units').addEventListener('change', e => { st.units = e.target.value; settingsChanged(true); });
+  document.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.dir === 'custom' && st.dir !== 'custom') st.angle = Math.round(st.dir === 'long' && st.area.length >= 3 ? Z.longestSideAngle(st.area) : 0);
+    st.dir = b.dataset.dir; settingsChanged(true);
+  }));
+  $('z-angle').addEventListener('input', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { st.angle = v; settingsChanged(); } });
+  $('z-min').addEventListener('input', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v >= 0 && v <= 100) { st.minPct = v; settingsChanged(); } });
+  $('z-fewest').addEventListener('change', e => { st.fewest = e.target.checked; settingsChanged(); });
+  $('z-name').addEventListener('input', e => { st.name = e.target.value; save(); });
+  $('z-prefix').addEventListener('input', e => { st.prefix = e.target.value.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 5); save(); syncZones(); redraw(); });
+  function settingsChanged(refill) { recompute(); save(); syncZones(refill); redraw(); }
+
+  // Exports
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    status('x-status', `Saved ${name}.`, 'ok');
+  }
+  const files = () => {
+    const o = { name: st.name || 'Search area', prefix: st.prefix }, base = slug(st.name) + '-zones';
+    return {
+      kml: { name: base + '.kml', text: Z.zonesToKML(app.res, st.area, o), type: 'application/vnd.google-earth.kml+xml' },
+      gpx: { name: base + '.gpx', text: Z.zonesToGPX(app.res, st.area, o), type: 'application/gpx+xml' },
+      csv: { name: base + '.csv', text: Z.zonesToCSV(app.res, o), type: 'text/csv' }
+    };
+  };
+  ['kml', 'gpx', 'csv'].forEach(k => $('x-' + k).addEventListener('click', () => { if (app.res) { const f = files()[k]; download(f.name, f.text, f.type); } }));
+  $('x-share').addEventListener('click', async () => {
+    if (!app.res) return;
+    const f = files();
+    try {
+      await navigator.share({ files: [f.kml, f.gpx].map(x => new File([x.text], x.name, { type: x.type })), title: st.name });
+      status('x-status', 'Shared.', 'ok');
+    } catch (e) { if (e && e.name !== 'AbortError') status('x-status', 'Sharing failed on this device. Use the Save buttons instead.', 'err'); }
+  });
+  try {
+    const probe = new File(['x'], 'x.kml', { type: 'application/vnd.google-earth.kml+xml' });
+    $('x-share').hidden = !(navigator.canShare && navigator.canShare({ files: [probe] }));
+  } catch (e) { $('x-share').hidden = true; }
+
+  // ---------- Panels ----------
+  function setStep(step) {
+    if (step === 'zones' && !app.res) return;
+    st.step = step; app.vsel = null; save();
+    syncAll();
+    svg.classList.toggle('drawing', step === 'area');
+    if (step === 'zones') fitMap(); else redraw();
+  }
+  $('step-area').addEventListener('click', () => setStep('area'));
+  $('step-zones').addEventListener('click', () => setStep('zones'));
+  $('to-zones').addEventListener('click', () => setStep('zones'));
+
+  function syncArea() {
+    const n = st.area.length;
+    $('area-msg').textContent = app.vsel !== null
+      ? `Point ${app.vsel + 1} selected: tap where it should go, or delete it.`
+      : n === 0 ? 'Tap the map to place the first point, then go around the area.'
+        : n < 3 ? `Tap to add point ${n + 1}.`
+          : 'Tap to add a point after the last one, or on a side to add it there. Tap a point to move or delete it.';
+    $('a-undo').disabled = !app.hist.length;
+    $('a-del').disabled = app.vsel === null;
+    $('a-clear').disabled = !n;
+    const sum = $('area-sum');
+    sum.classList.toggle('err', !!app.error);
+    if (app.error) sum.textContent = app.error;
+    else if (n >= 3 && app.res) sum.textContent = `${n} points · ${fmtArea(app.res.areaM2)} · around ${fmtLen(perimeter(st.area))}`;
+    else sum.textContent = n ? `${n} point${n === 1 ? '' : 's'}` : '';
+    $('to-zones').disabled = !app.res;
+    $('to-zones-desc').textContent = app.res ? `${app.res.zones.length} zone${app.res.zones.length === 1 ? '' : 's'} of ${sizeText()}` : app.error ? 'Fix the outline first' : 'Draw at least 3 points first';
+    const g = gridArea();
+    $('use-grid').hidden = !g;
+  }
+  function syncZones(refill) {
+    const res = app.res;
+    if (refill || document.activeElement !== $('z-w')) $('z-w').value = inUnits(st.w);
+    if (refill || document.activeElement !== $('z-h')) $('z-h').value = inUnits(st.h);
+    $('z-units').value = st.units;
+    document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === st.dir)));
+    $('z-angle').hidden = st.dir !== 'custom';
+    if (document.activeElement !== $('z-angle')) $('z-angle').value = Math.round(+st.angle || 0);
+    if (document.activeElement !== $('z-min')) $('z-min').value = st.minPct;
+    $('z-fewest').checked = !!st.fewest;
+    if (document.activeElement !== $('z-name')) $('z-name').value = st.name;
+    if (document.activeElement !== $('z-prefix')) $('z-prefix').value = st.prefix;
+    $('size-hint').textContent = st.dir === 'north' ? 'Width runs east–west, length north–south.'
+      : `Length runs up the grid, ${Math.round(res ? res.angle : 0)}° from north.`;
+    ['x-kml', 'x-gpx', 'x-csv', 'x-share'].forEach(id => { $(id).disabled = !res; });
+    if (!res) {
+      $('z-count').textContent = '–';
+      $('z-desc').textContent = app.error || 'Draw the area first.';
+      $('z-chips').innerHTML = ''; $('zone-card').hidden = true; $('z-notes').innerHTML = '';
+      return;
+    }
+    $('z-count').textContent = `${res.zones.length} zone${res.zones.length === 1 ? '' : 's'}`;
+    $('z-desc').textContent = `${sizeLabel()} · ${res.rows} × ${res.cols} grid · cover ${res.coverage > 0.9995 ? '100' : (res.coverage * 100).toFixed(1)}% of the area`;
+    $('z-notes').innerHTML = res.warnings.map(w => `<div class="note info">${esc(w)}</div>`).join('');
+    $('z-chips').innerHTML = res.zones.map(z => `<button type="button" data-z="${esc(z.label)}" class="${z.overlap < 0.999 ? 'part' : ''}" aria-pressed="${z.label === st.sel}" title="${Math.round(z.overlap * 100)}% inside the area">${esc(zoneName(z))}</button>`).join('');
+    const z = st.sel && res.zones.find(zz => zz.label === st.sel);
+    $('zone-card').hidden = !z; $('zc-hint').hidden = !!z;
+    if (z) {
+      $('zc-title').textContent = `Zone ${zoneName(z)}`;
+      $('zc-corners').innerHTML = z.corners.map((p, i) => `<dt>${Z.CORNER[i]}</dt><dd>${esc(ddmPair(p))}</dd>`).join('');
+      $('zc-inside').textContent = z.overlap > 0.999 ? 'All of this zone is inside the area.' : `${Math.round(z.overlap * 100)}% of this zone is inside the area.`;
+      status('zc-status', '');
+    }
+  }
+  function syncAll() {
+    document.querySelectorAll('[data-step]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.step === st.step)));
+    $('step-zones').disabled = !app.res;
+    $('p-area').hidden = st.step !== 'area';
+    $('p-zones').hidden = st.step !== 'zones';
+    syncArea();
+    syncZones();
+  }
+
+  // ---------- Start up ----------
+  let resizeTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => map.rendered ? map.render(true) : fitMap(), 250); });
+  window.addEventListener('online', () => map.rendered && map.render(true));
+
+  recompute();
+  if (!app.res && st.step === 'zones') st.step = 'area';
+  syncAll();
+  svg.classList.toggle('drawing', st.step === 'area');
+  requestAnimationFrame(() => {
+    if (st.area.length) fitMap();
+    else {
+      // Nothing drawn yet: start on the Build grid area (or the example), then move to the phone's position.
+      const g = gridArea();
+      map.setBounds(g ? g.corners : U.parseCorners('41.3650583, -112.073523\n41.36964, -112.073523\n41.36964, -112.078575\n41.3650583, -112.078575').pts);
+      map.render(false);
+    }
+    locate(true);
+  });
+})();
+</script>

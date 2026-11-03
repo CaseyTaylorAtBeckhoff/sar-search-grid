@@ -315,3 +315,10 @@ button.pk-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   padding: 3px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent);
 }
 .appnav a[aria-current="page"] .beta { background: var(--accent); color: var(--on-accent); }
+
+.appnav .short { display: none; }
+@media (max-width: 440px) {
+  .appnav .long { display: none; }
+  .appnav .short { display: inline; }
+  .appnav a:not([aria-current="page"]) .beta { display: none; }
+}

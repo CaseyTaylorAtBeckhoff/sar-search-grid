@@ -70,8 +70,9 @@
   // Several points pasted at once: one per line, separated by ; or |, all on one line,
   // labelled ("Corner 1: ..."), or a GPX / KML snippet. Returns { pts: [{lat, lon, text}], how }
   // or { error }. `text` keeps the user's own wording for each point where there is one.
+  // want: the exact number of positions expected, or 0 for any number (an area outline).
   function parseCorners(input, want) {
-    want = want || 4;
+    want = want === 0 ? 0 : (want || 4);
     const t = String(input || '').trim();
     if (!t) return { empty: true };
     let pts = null, how = '';
@@ -94,8 +95,9 @@
     }
     if (pts) {
       // A closed outline repeats its first point at the end.
-      if (pts.length === want + 1 && Math.abs(pts[0].lat - pts[want].lat) < 1e-7 && Math.abs(pts[0].lon - pts[want].lon) < 1e-7)
-        pts = pts.slice(0, want);
+      const n = pts.length - 1;
+      if ((want ? n === want : n >= 3) && Math.abs(pts[0].lat - pts[n].lat) < 1e-7 && Math.abs(pts[0].lon - pts[n].lon) < 1e-7)
+        pts = pts.slice(0, n);
       if (pts.some(p => Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180)) return { error: `The ${how} has a position out of range.` };
       pts = pts.map(p => ({ lat: p.lat, lon: p.lon, text: p.lat.toFixed(6) + ', ' + p.lon.toFixed(6) }));
     } else {
@@ -126,8 +128,9 @@
             if (isL(x)) { letters++; if (!prefix && letters === 2) { groups.push(cur); cur = []; letters = 0; } }
           }
           if (cur.length) groups.push(cur);
-        } else if (toks.length % want === 0 && [2, 4, 6].includes(toks.length / want)) {
-          const per = toks.length / want;
+        } else if (want ? toks.length % want === 0 && [2, 4, 6].includes(toks.length / want) : toks.length % 2 === 0 && toks.length >= 4) {
+          // With no N/S/E/W and no count to go by, numbers are read as decimal latitude, longitude pairs.
+          const per = want ? toks.length / want : 2;
           for (let i = 0; i < toks.length; i += per) groups.push(toks.slice(i, i + per));
         }
         if (groups.length) {
@@ -140,8 +143,10 @@
     }
     if (!pts) {
       const one = parseCoord(t);
+      if (!want) return { error: one.error ? "Couldn't find positions in that text." : 'That is only one position. Paste at least 3 points around the area.' };
       return { error: one.error ? "Couldn't find " + want + ' positions in that text.' : 'That is only one position. Paste all ' + want + ' corners.' };
     }
+    if (!want) return pts.length >= 3 ? { pts, how } : { error: `Found ${pts.length} positions; an area needs at least 3.` };
     if (pts.length !== want) return { error: `Found ${pts.length} position${pts.length === 1 ? '' : 's'}; need ${want}.` };
     return { pts, how };
   }

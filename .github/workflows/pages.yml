@@ -44,11 +44,14 @@ jobs:
       - name: Route files (GPX, KML, KMZ) and navigation math
         run: node test/nav-test.js
 
+      - name: Search zones (splitting an area, exports)
+        run: node test/zone-test.js
+
       - name: Build page
         run: |
           python build.py
           mkdir -p site
-          cp dist/index.html dist/navigate.html site/
+          cp dist/index.html dist/navigate.html dist/plan.html site/
 
       - name: Install headless browser
         run: |
@@ -63,6 +66,9 @@ jobs:
 
       - name: 90-minute simulated run on a slowed phone
         run: python test/longrun_test.py
+
+      - name: Plan page checks (phones, tablet, desktop)
+        run: python test/plan_test.py
 
       - name: Keep screenshots
         if: always()
