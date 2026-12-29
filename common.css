@@ -322,3 +322,38 @@ button.pk-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .appnav .short { display: inline; }
   .appnav a:not([aria-current="page"]) .beta { display: none; }
 }
+
+/* Saving for the boat: Humminbird group with the SD-card folder guide */
+.save-groups { display: grid; gap: 16px; }
+.save-group { display: grid; gap: 10px; }
+.save-h { font: 600 12px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
+.card-guide {
+  border: 2px solid var(--accent); background: var(--accent-soft); border-radius: 12px;
+  padding: 14px 16px; display: grid; gap: 10px;
+}
+.card-guide.flash { animation: guide-flash 1.2s ease-out 1; }
+@keyframes guide-flash { 0%, 40% { box-shadow: 0 0 0 6px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .card-guide.flash { animation: none; outline: 3px solid var(--accent); } }
+.cg-title { font: 700 19px/1.15 var(--font-display); letter-spacing: 0.01em; margin: 0; color: var(--ink); }
+.tree, .tree ol { list-style: none; margin: 0; padding: 0; }
+.tree ol { margin-left: 13px; padding-left: 16px; border-left: 2px solid var(--line); }
+.tree li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 4px 8px; padding-top: 6px; }
+.tree li > ol { grid-column: 1 / -1; }
+.tree .ti { width: 26px; height: 26px; color: var(--ink); }
+.tree b { font: 600 20px/1.1 var(--font-data); color: var(--ink); letter-spacing: 0.02em; }
+.tree b.plain { font: 700 18px/1.1 var(--font-body); letter-spacing: 0; }
+.tree li.here > .ti, .tree li.here > b { color: var(--accent); }
+.tree .tg { font: 500 12px/1.2 var(--font-body); color: var(--muted); justify-self: start; }
+.tree .tg.on { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 4px 8px; font-weight: 700; }
+.cg-rule { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.cg-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: 15px; line-height: 1.4; }
+.cg-steps li::marker { font: 700 14px var(--font-data); color: var(--accent); }
+.cg-alt summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink); }
+.cg-alt[open] summary { margin-bottom: 8px; }
+.card-ask { border: 2px solid var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; }
+.card-ask p { margin: 0; font-weight: 600; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button.primary-sm {
+  font: 600 14px/1 var(--font-body); background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent);
+  border-radius: 8px; padding: 0 16px; min-height: 42px; cursor: pointer;
+}

@@ -15,6 +15,7 @@ PARTS = {
     "/*__GRID_CORE__*/": "grid-core.js",
     "/*__UTIL__*/": "util.js",
     "/*__MAP__*/": "map.js",
+    "/*__SDCARD__*/": "sdcard.js",
     "/*__ROUTE_IO__*/": "route-io.js",
     "/*__NAV_CORE__*/": "nav-core.js",
 }
