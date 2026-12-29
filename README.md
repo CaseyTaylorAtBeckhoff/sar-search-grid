@@ -21,7 +21,7 @@ Two more pages sit beside it:
 1. **Search area.** Enter the four corners in order around the area (type them, pick them on a map, or paste all four at once), or a center point with length, width and heading.
 2. **Passes.** Set the number of passes, or the lane spacing (usually about twice the sonar's range per side, minus overlap). Choose which corner to start at and which way the passes run.
 3. **Names.** Give each grid its own route name and waypoint prefix so grids don't overwrite each other on the unit.
-4. **Save** for the boat: `DATA.HWR` for a HELIX or 1100-series unit, or .gpx for others. Then import nav data on the unit.
+4. **Save** for the boat: an .hwr file named after the route for a HELIX or 1100-series unit, or .gpx for others. Then import nav data on the unit.
 
 ### Coordinate formats
 
@@ -45,10 +45,10 @@ Spaces work in place of ° ′ ″. Use N/S/E/W or a minus sign.
 
 ### Getting the file onto the SD card
 
-The Humminbird file goes in a folder named `MATRIX` at the top level of the card, named `DATA.HWR`. The page shows this next to the save buttons, with steps for the device in use.
+The Humminbird file goes in a folder named `MATRIX` at the top level of the card. It can have any name ending in `.hwr`, and capitals don't matter in the folder name or the extension. The page names it after the route (`Hit3.hwr`). The page shows this next to the save buttons, with steps for the device in use.
 
-- **Android (Chrome) and computers (Chrome, Edge):** **Save to SD card** asks for the card, makes `MATRIX` if it isn't there, writes `DATA.HWR` and reads it back to check. It asks before replacing an existing file. **Save DATA.HWR** is also there for copying it by hand.
-- **iPhone and iPad:** browsers there can't write to folders. **Save DATA.HWR** opens the share sheet; choose Save to Files, the SD card, then `MATRIX`.
+- **Android (Chrome) and computers (Chrome, Edge):** **Save to SD card** asks for the card, makes `MATRIX` if it isn't there, writes the file and reads it back to check. It asks before replacing a file for the same route. **Save (route).hwr** is also there for copying it by hand.
+- **iPhone and iPad:** browsers there can't write to folders. **Save (route).hwr** opens the share sheet; choose Save to Files, the SD card, then `MATRIX`.
 
 Phones need a card reader with a full-size SD slot. Keep a dedicated FAT32 card (32 GB or smaller) for transfers, separate from chart cards.
 
@@ -138,7 +138,7 @@ The page is plain HTML and JavaScript with no build tools beyond a small Python 
 | `map.js` | Zoomable satellite map shared by all pages |
 | `grid-core.js` | Grid layout (from the original `foursided.py`) and the GPX and .hwr writers |
 | `util.js` | Coordinate parsing, area geometry, ZIP packaging |
-| `sdcard.js` | Writes `MATRIX/DATA.HWR` straight to an SD card where the browser allows it |
+| `sdcard.js` | Writes the .hwr into `MATRIX` straight to an SD card where the browser allows it |
 | `route-io.js` | Reads GPX, KML and KMZ route files |
 | `nav-core.js` | Navigation math: distance off the line, progress, nearest point, pass detection, coverage |
 | `zone-core.js` | Splits an area into zones; KML, GPX and CSV of the zones |

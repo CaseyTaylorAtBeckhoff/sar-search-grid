@@ -1,4 +1,4 @@
-"""Saving DATA.HWR into MATRIX on the SD card, on the Build grid page.
+"""Saving Hit3.hwr into MATRIX on the SD card, on the Build grid page.
 
 - android / desktop: the browser's folder picker is replaced by an in-memory SD card, so the
   test can check what lands where (MATRIX made, existing files replaced only when asked, ...).
@@ -135,59 +135,66 @@ async def run_profile(b, name, p):
 
     # The guide is always on show, with the folder layout.
     tree = (await txt('#card-guide .tree')).replace('\n', ' ')
-    check(name, 'folder guide shows SD card > MATRIX > DATA.HWR', await vis('#card-guide') and 'SD card' in tree and 'MATRIX' in tree and 'DATA.HWR' in tree
+    check(name, 'folder guide shows SD card > MATRIX > Hit3.hwr', await vis('#card-guide') and 'SD card' in tree and 'MATRIX' in tree and 'Hit3.hwr' in tree
           and 'this file' in tree, tree)
     steps = await txt('#cg-steps')
     want = {'card': ['Save to SD card', 'card itself', 'Upload Nav Data'],
             'ios': ['Save to Files', 'Locations', 'new-folder', 'Replace', 'Upload Nav Data'],
             'iosDownload': ['Download', 'Save to Files', 'MATRIX'],
-            'download': ['Downloads', 'MATRIX', 'DATA (1).HWR']}[way]
+            'download': ['Downloads', 'MATRIX', 'Hit3.hwr']}[way]
     check(name, f'steps for this phone ({way})', all(w in steps for w in want), steps)
     check(name, 'no sideways scroll with the guide', await pg.evaluate('document.documentElement.scrollWidth') <= vw['width'])
 
     if way == 'card':
-        check(name, 'Save to SD card offered first; Save DATA.HWR kept as the other way', await vis('#card-write')
+        check(name, 'Save to SD card offered first; Save Hit3.hwr kept as the other way', await vis('#card-write')
               and await pg.get_attribute('#save-hwr', 'class') == 'secondary' and await vis('#cg-alt')
               and 'Downloads' in await pg.inner_html('#cg-alt-steps'))
 
-        # 1. Empty card: makes MATRIX and writes DATA.HWR
+        # 1. Empty card: makes MATRIX and writes Hit3.hwr
         await pg.evaluate("__card.make('NO NAME', {})")
         await pg.click('#card-write')
         await pg.wait_for_function("document.getElementById('card-status').textContent.startsWith('Saved')")
         t = await pg.evaluate('__card.tree()')
         st = await txt('#card-status')
-        data = await pg.evaluate("__card.bytes('MATRIX/DATA.HWR')")
-        check(name, 'empty card: MATRIX made and DATA.HWR written', t == {'MATRIX': {'DATA.HWR': 1288}} and 'NO NAME/MATRIX/DATA.HWR' in st
+        data = await pg.evaluate("__card.bytes('MATRIX/Hit3.hwr')")
+        check(name, 'empty card: MATRIX made and Hit3.hwr written', t == {'MATRIX': {'Hit3.hwr': 1288}} and 'NO NAME/MATRIX/Hit3.hwr' in st
               and 'made the MATRIX folder' in st, f'{t} / {st}')
         check(name, 'the file on the card is a valid Humminbird route (GPSBabel reads 32 points)', gpsbabel_points(data) == 32)
 
         # 2. Saving again: asks before replacing; Cancel leaves it alone
-        m0 = await pg.evaluate("__card.mtime('MATRIX/DATA.HWR')")
-        await pg.fill('#rname', 'Second grid')
+        m0 = await pg.evaluate("__card.mtime('MATRIX/Hit3.hwr')")
         await pg.click('#card-write')
         await pg.wait_for_selector('#card-ask:not([hidden])')
-        check(name, 'asks before replacing DATA.HWR', 'already has a DATA.HWR' in await txt('#card-ask-q') and await txt('#card-ask-yes') == 'Replace it')
+        check(name, 'asks before replacing Hit3.hwr', 'already has Hit3.hwr' in await txt('#card-ask-q') and await txt('#card-ask-yes') == 'Replace it')
         await pg.click('#card-ask-no')
         await pg.wait_for_function("document.getElementById('card-status').textContent.startsWith('Not saved')")
-        check(name, 'Cancel leaves the card unchanged', await pg.evaluate("__card.mtime('MATRIX/DATA.HWR')") == m0 and not await vis('#card-ask'))
+        check(name, 'Cancel leaves the card unchanged', await pg.evaluate("__card.mtime('MATRIX/Hit3.hwr')") == m0 and not await vis('#card-ask'))
         await pg.click('#card-write'); await pg.wait_for_selector('#card-ask:not([hidden])'); await pg.click('#card-ask-yes')
         await pg.wait_for_function("document.getElementById('card-status').textContent.startsWith('Saved')")
-        check(name, 'Replace overwrites it', 'replacing the old one' in await txt('#card-status') and await pg.evaluate("__card.mtime('MATRIX/DATA.HWR')") != m0
-              and 'Second grid' in await txt('#card-status'))
+        check(name, 'Replace overwrites it', 'replacing the old one' in await txt('#card-status') and await pg.evaluate("__card.mtime('MATRIX/Hit3.hwr')") != m0
+              and '"Hit3"' in await txt('#card-status'))
+        # A different route is a different file: no question, both kept, the other one mentioned
+        await pg.fill('#rname', 'Second grid')
+        check(name, 'file name follows the route name', 'Second_grid.hwr' in await txt('#card-guide .tree') and 'Second_grid.hwr' in await txt('#save-hwr'))
+        await pg.click('#card-write')
+        await pg.wait_for_function("document.getElementById('card-status').textContent.includes('Second_grid.hwr')")
+        check(name, 'another route is saved beside the first', await pg.evaluate('__card.tree()') == {'MATRIX': {'Hit3.hwr': 1288, 'Second_grid.hwr': 1288}}
+              and '1 other .hwr file: Hit3.hwr' in await txt('#card-status'), await txt('#card-status'))
+        await pg.fill('#rname', 'Hit3')
 
-        # 3. A card that already has matrix/data.hwr in lower case: uses those, no duplicates
-        await pg.evaluate("__card.make('SDCARD', {matrix: {'data.hwr': 500, 'other.txt': 3}, RECORD: {}})")
+        # 3. A card that already has matrix/HIT3.HWR in lower case: uses those, no duplicates
+        await pg.evaluate("__card.make('SDCARD', {matrix: {'HIT3.HWR': 500, 'other.txt': 3}, RECORD: {}})")
         await pg.click('#card-write'); await pg.wait_for_selector('#card-ask:not([hidden])'); await pg.click('#card-ask-yes')
         await pg.wait_for_function("document.getElementById('card-status').textContent.startsWith('Saved')")
         t = await pg.evaluate('__card.tree()')
-        check(name, 'existing lower-case matrix/data.hwr reused, nothing else touched', t == {'matrix': {'data.hwr': 1288, 'other.txt': 3}, 'RECORD': {}}, t)
+        check(name, 'existing matrix/HIT3.HWR (other case) reused, nothing else touched', t == {'matrix': {'HIT3.HWR': 1288, 'other.txt': 3}, 'RECORD': {}}, t)
 
         # 4. They pick the MATRIX folder itself
         await pg.evaluate("__card.make('MATRIX', {})")
         await pg.click('#card-write')
         await pg.wait_for_function("document.getElementById('card-status').textContent.startsWith('Saved')")
-        check(name, 'picking MATRIX itself saves DATA.HWR in it (no MATRIX/MATRIX)', await pg.evaluate('__card.tree()') == {'DATA.HWR': 1288}
-              and 'MATRIX/DATA.HWR' in await txt('#card-status'))
+        check(name, 'picking MATRIX itself saves Hit3.hwr in it (no MATRIX/MATRIX)', await pg.evaluate('__card.tree()') == {'Hit3.hwr': 1288}
+              and 'MATRIX/Hit3.hwr' in await txt('#card-status'))
 
         # 5. Phone storage picked by mistake: warns, Cancel makes nothing
         await pg.evaluate("__card.make('Internal storage', {Android: {}, Download: {}, DCIM: {}})")
@@ -205,7 +212,7 @@ async def run_profile(b, name, p):
         await pg.evaluate("__card.mode = 'deny'")
         await pg.click('#card-write')
         await pg.wait_for_function("document.getElementById('card-status').textContent.includes('allowed')")
-        check(name, 'permission refused: explains and offers the other way', 'Save DATA.HWR' in await txt('#card-status')
+        check(name, 'permission refused: explains and offers the other way', 'Save Hit3.hwr' in await txt('#card-status')
               and 'err' in await pg.get_attribute('#card-status', 'class'))
         await pg.evaluate("__card.mode = 'pick'; __card.make('NO NAME', {}); __card.corrupt = true")
         await pg.click('#card-write')
@@ -213,13 +220,13 @@ async def run_profile(b, name, p):
         check(name, 'a bad write is caught by reading the file back', 'locked or full' in await txt('#card-status'))
         await pg.evaluate("__card.corrupt = false")
 
-        # 7. The other way: plain download named DATA.HWR
+        # 7. The other way: plain download named Hit3.hwr
         async with pg.expect_download() as dl:
             await pg.click('#save-hwr')
         d = await dl.value
         path = OUT / f'sd-{name}.hwr'
         await d.save_as(str(path))
-        check(name, 'Save DATA.HWR downloads DATA.HWR', d.suggested_filename == 'DATA.HWR' and gpsbabel_points(path.read_bytes()) == 32)
+        check(name, 'Save Hit3.hwr downloads Hit3.hwr', d.suggested_filename == 'Hit3.hwr' and gpsbabel_points(path.read_bytes()) == 32)
 
     else:
         check(name, 'no Save to SD card button where the browser cannot write to folders', not await vis('#card-write')
@@ -229,7 +236,7 @@ async def run_profile(b, name, p):
             await pg.click('#save-hwr')
             await pg.wait_for_function("document.getElementById('card-status').textContent.length > 0")
             shared = await pg.evaluate('window.__shared')
-            check(name, 'opens the share sheet with DATA.HWR (for Save to Files)', len(shared) == 1 and shared[0]['name'] == 'DATA.HWR'
+            check(name, 'opens the share sheet with Hit3.hwr (for Save to Files)', len(shared) == 1 and shared[0]['name'] == 'Hit3.hwr'
                   and shared[0]['size'] == 1288 and gpsbabel_points(shared[0]['bytes']) == 32, [s['name'] for s in shared])
             check(name, 'then points to the guide', 'MATRIX' in await txt('#card-status') and 'flash' in await pg.get_attribute('#card-guide', 'class'))
             await pg.evaluate("window.__shareMode = 'abort'")
@@ -243,7 +250,7 @@ async def run_profile(b, name, p):
             async with pg.expect_download() as dl:
                 await pg.click('#save-hwr')
             d = await dl.value
-            check(name, 'downloads DATA.HWR and points to the guide', d.suggested_filename == 'DATA.HWR' and 'MATRIX' in await txt('#card-status'))
+            check(name, 'downloads Hit3.hwr and points to the guide', d.suggested_filename == 'Hit3.hwr' and 'MATRIX' in await txt('#card-status'))
 
     await pg.locator('#card-guide').scroll_into_view_if_needed()
     await pg.locator('.save-groups').screenshot(path=str(OUT / f'sdcard-{name}.png'))

@@ -1,19 +1,20 @@
-/* Save a Humminbird .hwr straight onto an SD card as MATRIX/DATA.HWR, where HELIX and
- * 1100-series units look for nav data to import.
+/* Save a Humminbird .hwr straight into the MATRIX folder of an SD card, where HELIX and
+ * 1100-series units look for nav data to import. Any file name works as long as it ends in
+ * .hwr; neither the extension nor the folder name is case sensitive.
  *
  * Uses the browser's folder picker (File System Access API): Chrome and Edge on computers,
  * Chrome on Android. Safari (all iPhone and iPad browsers) and Firefox don't offer it; the
  * page guides those users through saving the file themselves.
  *
- * saveToCard(bytes, ask) -> { path, madeFolder, replaced } | { cancelled: true }; throws on failure.
+ * saveToCard(bytes, fileName, ask) -> { path, madeFolder, replaced, others } | { cancelled: true }; throws on failure.
  *   ask(kind, info) -> Promise<boolean>: lets the page check with the user before
- *     'replace'  (info.when: last-modified time of the DATA.HWR already there) or
+ *     'replace'  (info.file, info.when: name and last-modified time of the file already there) or
  *     'notcard'  (the folder chosen looks like phone or computer storage, not a card).
  */
 (function (root) {
   'use strict';
 
-  const FOLDER = 'MATRIX', FILE = 'DATA.HWR';
+  const FOLDER = 'MATRIX';
   const supported = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 
   // FAT cards don't care about case, but the browser's lookup may: match names ourselves.
@@ -29,7 +30,7 @@
   }
   const DEVICE_DIRS = /^(android|download|downloads|documents|desktop|pictures|dcim\.thumbnails|library|users|windows|program files)$/i;
 
-  async function saveToCard(bytes, ask) {
+  async function saveToCard(bytes, fileName, ask) {
     let top;
     try { top = await window.showDirectoryPicker({ id: 'sar-sd-card', mode: 'readwrite' }); }
     catch (e) { if (e && e.name === 'AbortError') return { cancelled: true }; throw e; }
@@ -47,13 +48,13 @@
       }
     }
 
-    const existing = await find(matrix, FILE, 'file');
+    const existing = await find(matrix, fileName, 'file');
     if (existing) {
       let when = null;
       try { when = (await existing.getFile()).lastModified; } catch (e) { /* unreadable: still ask */ }
-      if (!(await ask('replace', { where: top.name, when }))) return { cancelled: true };
+      if (!(await ask('replace', { where: top.name, file: existing.name, when }))) return { cancelled: true };
     }
-    const fh = existing || await matrix.getFileHandle(FILE, { create: true });
+    const fh = existing || await matrix.getFileHandle(fileName, { create: true });
     const w = await fh.createWritable();
     await w.write(bytes);
     await w.close();
@@ -65,9 +66,11 @@
       err.name = 'VerifyError';
       throw err;
     }
+    // Other grids already in the folder, so the page can mention them.
+    const others = (await names(matrix)).filter(n => /\.hwr$/i.test(n) && n !== fh.name);
     const card = top.name || 'SD card';
-    return { path: (matrix === top ? card : `${card}/${matrix.name}`) + '/' + fh.name, madeFolder: made, replaced: !!existing };
+    return { path: (matrix === top ? card : `${card}/${matrix.name}`) + '/' + fh.name, madeFolder: made, replaced: !!existing, others };
   }
 
-  root.SdCard = { supported, saveToCard, FOLDER, FILE };
+  root.SdCard = { supported, saveToCard, FOLDER };
 })(typeof window !== 'undefined' ? window : globalThis);

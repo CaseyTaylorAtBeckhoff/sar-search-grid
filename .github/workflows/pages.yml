@@ -70,7 +70,7 @@ jobs:
       - name: Plan page checks (phones, tablet, desktop)
         run: python test/plan_test.py
 
-      - name: Saving DATA.HWR into MATRIX on the SD card (Android, iPhone, others)
+      - name: Saving the .hwr into MATRIX on the SD card (Android, iPhone, others)
         run: python test/sdcard_test.py
 
       - name: Keep screenshots

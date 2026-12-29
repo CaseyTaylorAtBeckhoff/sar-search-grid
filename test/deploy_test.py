@@ -87,7 +87,7 @@ async def run_profile(b, name, opts):
         path = f'{OUT}/{name}.{ext}'
         await dl.save_as(path)
         n = gpsbabel_count(path, fmt)
-        check(name, f'.{ext} downloads and reads back', dl.suggested_filename == ('DATA.HWR' if ext == 'hwr' else f'Hit3.{ext}') and n == expect,
+        check(name, f'.{ext} downloads and reads back', dl.suggested_filename == f'Hit3.{ext}' and n == expect,
               f'{dl.suggested_filename}, {n} points')
 
     # Spacing mode shows units; switching units keeps the physical distance

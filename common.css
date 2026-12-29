@@ -357,3 +357,9 @@ button.primary-sm {
   font: 600 14px/1 var(--font-body); background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent);
   border-radius: 8px; padding: 0 16px; min-height: 42px; cursor: pointer;
 }
+
+.tree b.fname { overflow-wrap: anywhere; min-width: 0; }
+.tree li.here { display: flex; flex-wrap: wrap; }
+.tree li.here > .ti { flex: none; }
+.tree li.here > b { max-width: calc(100% - 34px); }
+.fname { overflow-wrap: anywhere; }

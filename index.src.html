@@ -158,8 +158,8 @@
           <div class="save-group" aria-labelledby="h-hwr">
             <h3 class="save-h" id="h-hwr">Humminbird HELIX &amp; 1100 series</h3>
             <div class="btns">
-              <button type="button" class="primary" id="card-write" hidden>Save to SD card<small>Puts DATA.HWR in the card's MATRIX folder, and makes the folder if it isn't there</small></button>
-              <button type="button" class="primary" id="save-hwr">Save DATA.HWR<small id="save-hwr-sub">Then put it in the card's MATRIX folder</small></button>
+              <button type="button" class="primary" id="card-write" hidden>Save to SD card<small>Puts <span class="fname"></span> in the card's MATRIX folder, and makes the folder if it isn't there</small></button>
+              <button type="button" class="primary" id="save-hwr"><span>Save <span class="fname"></span></span><small id="save-hwr-sub">Then put it in the card's MATRIX folder</small></button>
             </div>
             <div class="card-ask" id="card-ask" hidden role="alertdialog" aria-labelledby="card-ask-q">
               <p id="card-ask-q"></p>
@@ -171,11 +171,11 @@
               <ol class="tree" aria-label="Folders on the SD card">
                 <li><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h8l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3v4M12 3v4M15 3v4" stroke="currentColor" stroke-width="2"/></svg><b class="plain">SD card</b><span class="tg">top level</span>
                   <ol><li><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b>MATRIX</b><span class="tg">make it if it isn't there</span>
-                    <ol><li class="here"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 2v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b>DATA.HWR</b><span class="tg on">this file</span></li></ol>
+                    <ol><li class="here"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 2v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b class="fname"></b><span class="tg on">this file</span></li></ol>
                   </li></ol>
                 </li>
               </ol>
-              <p class="cg-rule">Use these exact names in capitals. Don't rename the file or put it in any other folder.</p>
+              <p class="cg-rule">The file must be inside MATRIX and end in .hwr. It's named after your route, so change the route name to change it.</p>
               <ol class="cg-steps" id="cg-steps"></ol>
               <details class="cg-alt" id="cg-alt" hidden><summary>Or save the file and copy it yourself</summary><ol class="cg-steps" id="cg-alt-steps"></ol></details>
             </div>
@@ -836,11 +836,16 @@
 
   function status(msg, kind) { const s = $('save-status'); s.textContent = msg || ''; s.className = 'status' + (kind ? ' ' + kind : ''); }
 
+  // The Humminbird file is named after the route it holds.
+  const hwrName = () => slug(state.routeName) + '.hwr';
+  function syncFileName() { document.querySelectorAll('.fname').forEach(e => { e.textContent = hwrName(); }); }
+
   function setSaveEnabled(on) {
+    syncFileName();
     ['card-write', 'save-hwr', 'save-gpx', 'save-zip', 'copy-csv'].forEach(id => { $(id).disabled = !on || (id === 'save-zip' && saveMode !== 'zip'); });
   }
 
-  // ---------- Getting DATA.HWR into MATRIX on the card ----------
+  // ---------- Getting the .hwr into MATRIX on the card ----------
   // card: write straight to the card (Chrome/Edge, Chrome on Android).
   // ios:  iPhone/iPad, saving through the share sheet's Save to Files, where the card and MATRIX can be picked.
   // download: the file goes to Downloads and is copied over by hand.
@@ -849,7 +854,7 @@
     try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(4)], name, { type })] })); } catch (e) { return false; }
   };
   const SD = window.SdCard;
-  const saveWay = { card: SD.supported(), ios: isIOS && canShareFile(SD.FILE, 'application/octet-stream') };
+  const saveWay = { card: SD.supported(), ios: isIOS && canShareFile('route.hwr', 'application/octet-stream') };
 
   function cardStatus(msg, kind) { const s = $('card-status'); s.textContent = msg || ''; s.className = 'status' + (kind ? ' ' + kind : ''); }
   function flashGuide() {
@@ -861,12 +866,12 @@
     card: [
       'Connect the SD card: card reader in the phone, or the card in the computer.',
       'Tap <b>Save to SD card</b> and choose the <b>card itself</b>, at its top level. Allow the page to save there.',
-      'The page puts <b>DATA.HWR</b> in <b>MATRIX</b>, makes the folder if needed, and checks it saved.',
+      'The page puts <b><span class="fname"></span></b> in <b>MATRIX</b>, makes the folder if needed, and checks it saved.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ],
     ios: [
       'Plug the SD card reader into the iPhone.',
-      'Tap <b>Save DATA.HWR</b>, then <b>Save to Files</b>.',
+      'Tap <b>Save <span class="fname"></span></b>, then <b>Save to Files</b>.',
       'Under <b>Locations</b>, tap the <b>SD card</b>.',
       'Tap <b>MATRIX</b> to open it. Not there? Tap the new-folder button and name it <b>MATRIX</b>.',
       'Tap <b>Save</b>. If it asks, tap <b>Replace</b>.',
@@ -874,16 +879,15 @@
     ],
     iosDownload: [
       'Plug the SD card reader into the iPhone.',
-      'Tap <b>Save DATA.HWR</b>, then <b>Download</b>.',
-      'Tap the downloads button in Safari\'s address bar, tap <b>DATA.HWR</b>, then the share button and <b>Save to Files</b>.',
+      'Tap <b>Save <span class="fname"></span></b>, then <b>Download</b>.',
+      'Tap the downloads button in Safari\'s address bar, tap <b><span class="fname"></span></b>, then the share button and <b>Save to Files</b>.',
       'Under <b>Locations</b>, tap the <b>SD card</b>, then <b>MATRIX</b>. Not there? Tap the new-folder button and name it <b>MATRIX</b>.',
       'Tap <b>Save</b>. If it asks, tap <b>Replace</b>.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ],
     download: [
-      'Tap <b>Save DATA.HWR</b>. It goes to your Downloads.',
+      'Tap <b>Save <span class="fname"></span></b>. It goes to your Downloads.',
       'Copy it from Downloads into the <b>MATRIX</b> folder at the top of the SD card. Make the folder if it isn\'t there.',
-      'If it was saved as <b>DATA (1).HWR</b> or similar, rename it <b>DATA.HWR</b> on the card.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ]
   };
@@ -897,6 +901,7 @@
     $('cg-steps').innerHTML = STEPS[main].map(t => `<li>${t}</li>`).join('');
     $('cg-alt').hidden = !saveWay.card;
     $('cg-alt-steps').innerHTML = STEPS[byHand].map(t => `<li>${t}</li>`).join('');
+    syncFileName();
   }
 
   // A question inside the page (the browser's own confirm box can't be relied on).
@@ -915,7 +920,7 @@
   function ask(kind, info) {
     if (kind === 'replace') {
       const when = info.when ? ` (saved ${new Date(info.when).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : '';
-      return askOnPage(`This card already has a DATA.HWR in MATRIX${when}. Replace it with "${state.routeName}"?`, 'Replace it');
+      return askOnPage(`This card already has ${info.file} in MATRIX${when}. Replace it? To keep both, cancel and change the route name.`, 'Replace it');
     }
     return askOnPage(`"${info.where}" looks like phone or computer storage, not the SD card. Make the MATRIX folder here anyway?`, 'Make it here');
   }
@@ -925,15 +930,17 @@
     const f = files();
     cardStatus('Choose the SD card…');
     try {
-      const r = await SD.saveToCard(f.hwr, ask);
+      const r = await SD.saveToCard(f.hwr, hwrName(), ask);
       if (r.cancelled) { cardStatus('Not saved. Nothing on the card was changed.'); return; }
       cardStatus(`Saved to ${r.path}${r.madeFolder ? ' (made the MATRIX folder)' : ''}${r.replaced ? ', replacing the old one' : ''}. ` +
-        `Route "${state.routeName}", ${last.pts.length} waypoints. Put the card in the HELIX and choose Upload Nav Data.`, 'ok');
+        `Route "${state.routeName}", ${last.pts.length} waypoints. ` +
+        (r.others.length ? `MATRIX also has ${r.others.length} other .hwr file${r.others.length === 1 ? '' : 's'}: ${r.others.slice(0, 4).join(', ')}${r.others.length > 4 ? '…' : ''}. ` : '') +
+        'Put the card in the HELIX and choose Upload Nav Data.', 'ok');
     } catch (e) {
       const why = e && e.name === 'NotAllowedError' ? "The page wasn't allowed to save there."
         : e && e.name === 'VerifyError' ? 'The card did not take the file correctly (is it locked or full?).'
           : `Couldn't save to the card${e && e.message ? ` (${e.message})` : ''}.`;
-      cardStatus(`${why} Try again, or use Save DATA.HWR and copy it into MATRIX yourself.`, 'err');
+      cardStatus(`${why} Try again, or use Save ${hwrName()} and copy it into MATRIX yourself.`, 'err');
     }
   });
 
@@ -951,17 +958,17 @@
     if (saveWay.ios) {
       // Share sheet -> Save to Files lets them pick the card and the MATRIX folder.
       try {
-        await navigator.share({ files: [new File([f.hwr], SD.FILE, { type: 'application/octet-stream' })] });
+        await navigator.share({ files: [new File([f.hwr], hwrName(), { type: 'application/octet-stream' })] });
         cardStatus('If you chose the SD card and its MATRIX folder, the file is ready. Put the card in the HELIX and choose Upload Nav Data.', 'ok');
       } catch (e) {
         if (e && e.name === 'AbortError') cardStatus('Not saved.');
-        else { directDownload(SD.FILE, f.hwr, 'application/octet-stream'); cardStatus('Saved DATA.HWR to Downloads. Follow the steps below to move it into MATRIX on the card.', 'ok'); }
+        else { directDownload(hwrName(), f.hwr, 'application/octet-stream'); cardStatus(`Saved ${hwrName()} to Downloads. Follow the steps below to move it into MATRIX on the card.`, 'ok'); }
       }
       flashGuide();
       return;
     }
-    directDownload(SD.FILE, f.hwr, 'application/octet-stream');
-    cardStatus('Saved DATA.HWR. Now put it in the MATRIX folder on the card, as shown below.', 'ok');
+    directDownload(hwrName(), f.hwr, 'application/octet-stream');
+    cardStatus(`Saved ${hwrName()}. Now put it in the MATRIX folder on the card, as shown below.`, 'ok');
     flashGuide();
   });
   $('save-gpx').addEventListener('click', async () => {
