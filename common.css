@@ -363,3 +363,5 @@ button.primary-sm {
 .tree li.here > .ti { flex: none; }
 .tree li.here > b { max-width: calc(100% - 34px); }
 .fname { overflow-wrap: anywhere; }
+
+.cg-warn { margin: 0; padding: 10px 12px; font-size: 15px; color: var(--ink); background: var(--warn-soft); border: 2px solid var(--warn); border-radius: 8px; }

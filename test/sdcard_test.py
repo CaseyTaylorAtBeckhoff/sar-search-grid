@@ -50,6 +50,10 @@ FAKE_CARD = """
       if (!h) { if (!(o && o.create)) throw new DOMException('not found', 'NotFoundError'); h = new DirH(name); this._kids.set(name, h); }
       return h;
     }
+    async removeEntry(name) {
+      if (window.__card.noRemove) throw new DOMException('locked', 'NoModificationAllowedError');
+      if (!this._kids.delete(name)) throw new DOMException('not found', 'NotFoundError');
+    }
     async getFileHandle(name, o) {
       let h = this._kids.get(name);
       if (!h) { if (!(o && o.create)) throw new DOMException('not found', 'NotFoundError'); h = new FileH(name); this._kids.set(name, h); }
@@ -143,6 +147,7 @@ async def run_profile(b, name, p):
             'iosDownload': ['Download', 'Save to Files', 'MATRIX'],
             'download': ['Downloads', 'MATRIX', 'Hit3.hwr']}[way]
     check(name, f'steps for this phone ({way})', all(w in steps for w in want), steps)
+    check(name, 'warns to keep only one .hwr in MATRIX', 'Only one .hwr file in MATRIX' in await txt('#card-guide .cg-warn') and 'other .hwr' in (await txt('#cg-steps')).replace('another', 'other'))
     check(name, 'no sideways scroll with the guide', await pg.evaluate('document.documentElement.scrollWidth') <= vw['width'])
 
     if way == 'card':
@@ -173,13 +178,42 @@ async def run_profile(b, name, p):
         await pg.wait_for_function("document.getElementById('card-status').textContent.startsWith('Saved')")
         check(name, 'Replace overwrites it', 'replacing the old one' in await txt('#card-status') and await pg.evaluate("__card.mtime('MATRIX/Hit3.hwr')") != m0
               and '"Hit3"' in await txt('#card-status'))
-        # A different route is a different file: no question, both kept, the other one mentioned
+        # A different route: the first one is set aside, only after asking
+        old = await pg.evaluate("__card.bytes('MATRIX/Hit3.hwr')")
+        saved = "document.getElementById('card-status').textContent.startsWith('Saved')"
+        async def save(yes=True):
+            await pg.click('#card-write'); await pg.wait_for_selector('#card-ask:not([hidden])')
+            q = await txt('#card-ask-q')
+            await pg.click('#card-ask-yes' if yes else '#card-ask-no')
+            await pg.wait_for_function(saved if yes else "document.getElementById('card-status').textContent.startsWith('Not saved')")
+            return q, await pg.evaluate('__card.tree()'), await txt('#card-status')
         await pg.fill('#rname', 'Second grid')
         check(name, 'file name follows the route name', 'Second_grid.hwr' in await txt('#card-guide .tree') and 'Second_grid.hwr' in await txt('#save-hwr'))
-        await pg.click('#card-write')
-        await pg.wait_for_function("document.getElementById('card-status').textContent.includes('Second_grid.hwr')")
-        check(name, 'another route is saved beside the first', await pg.evaluate('__card.tree()') == {'MATRIX': {'Hit3.hwr': 1288, 'Second_grid.hwr': 1288}}
-              and '1 other .hwr file: Hit3.hwr' in await txt('#card-status'), await txt('#card-status'))
+        q, t, st = await save(False)
+        check(name, 'another .hwr in MATRIX: warns; Cancel changes nothing', 'another .hwr file: Hit3.hwr' in q and 'only one' in q and t == {'MATRIX': {'Hit3.hwr': 1288}}, f'{q} / {t}')
+        q, t, st = await save()
+        check(name, 'set aside: one .hwr left, old one kept as .old', t == {'MATRIX': {'Second_grid.hwr': 1288, 'Hit3.hwr.old': 1288}}
+              and await pg.evaluate("__card.bytes('MATRIX/Hit3.hwr.old')") == old and 'Set aside: Hit3.hwr.old' in st, f'{t} / {st}')
+        # Several others, an earlier .old, tracks, a hidden file and the same route, all at once
+        await pg.evaluate("__card.make('SD', {MATRIX: {'DATA.HWR': 10, 'data.hwr.old': 20, 'a.Hwr': 30, '1.HT': 5, '._a.hwr': 4, 'second_grid.HWR': 9}})")
+        q, t, st = await save()
+        check(name, 'several others: one question, nothing overwritten, tracks left alone', '2 other .hwr files' in q and 'second_grid.HWR already there will be replaced' in q
+              and t == {'MATRIX': {'DATA.HWR.2.old': 10, 'data.hwr.old': 20, 'a.Hwr.old': 30, '1.HT': 5, '._a.hwr': 4, 'second_grid.HWR': 1288}}, f'{q} / {t}')
+        # The card won't let the old file go: says so plainly
+        await pg.evaluate("__card.make('SD', {MATRIX: {'DATA.HWR': 10}}); __card.noRemove = true")
+        q, t, st = await save()
+        check(name, "can't set aside: error, not ok, and the old file is still there", "Couldn't set aside DATA.HWR" in st and 'err' in await pg.get_attribute('#card-status', 'class')
+              and t['MATRIX']['DATA.HWR'] == 10, f'{t} / {st}')
+        await pg.evaluate("__card.noRemove = false")
+        # A failed write must leave the other files as they were
+        await pg.evaluate("__card.make('SD', {MATRIX: {'DATA.HWR': 10}}); __card.corrupt = true")
+        await pg.click('#card-write'); await pg.wait_for_selector('#card-ask:not([hidden])')
+        await pg.locator('.save-groups').screenshot(path=str(OUT / f'sdcard-{name}-ask.png'))
+        await pg.click('#card-ask-yes')
+        await pg.wait_for_function("document.getElementById('card-status').textContent.includes('did not take')")
+        t = await pg.evaluate('__card.tree()')
+        check(name, 'a failed save leaves the other .hwr in place', t['MATRIX'].get('DATA.HWR') == 10 and 'DATA.HWR.old' not in t['MATRIX'], t)
+        await pg.evaluate("__card.corrupt = false")
         await pg.fill('#rname', 'Hit3')
 
         # 3. A card that already has matrix/HIT3.HWR in lower case: uses those, no duplicates

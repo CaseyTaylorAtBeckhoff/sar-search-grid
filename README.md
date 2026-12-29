@@ -45,9 +45,18 @@ Spaces work in place of ° ′ ″. Use N/S/E/W or a minus sign.
 
 ### Getting the file onto the SD card
 
+> **Keep only one .hwr file in `MATRIX`.** With two or more, the unit may load the wrong grid or skip yours.
+
+- To load several grids, do them one at a time: save, import on the unit, then save the next.
+- Exporting nav data from the unit writes `DATA.HWR` into `MATRIX`. If you export to the same card, move that file out before importing a grid. It holds the unit's own waypoints, so keep a copy.
+- To use a set-aside file again, move the current .hwr out and remove `.old` from the old one's name.
+- Track files (`.HT`) are separate and can stay.
+
+This rule comes from the team's own experience and from third parties, not a Humminbird statement. A [2014 forum answer](https://texasfishingforum.com/forums/ubbthreads.php/topics/9799056/Humminbird_Matrix_Folders) says a card holds one set of GPS data, and a [waypoint seller](https://americagofishing.com/blogs/gps-units-and-memory-cards/gps-brands-humminbird) says very old units may need a single .hwr file. Which file a unit picks when there are several isn't documented.
+
 The Humminbird file goes in a folder named `MATRIX` at the top level of the card. It can have any name ending in `.hwr`, and capitals don't matter in the folder name or the extension. The page names it after the route (`Hit3.hwr`). The page shows this next to the save buttons, with steps for the device in use.
 
-- **Android (Chrome) and computers (Chrome, Edge):** **Save to SD card** asks for the card, makes `MATRIX` if it isn't there, writes the file and reads it back to check. It asks before replacing a file for the same route. **Save (route).hwr** is also there for copying it by hand.
+- **Android (Chrome) and computers (Chrome, Edge):** **Save to SD card** asks for the card, makes `MATRIX` if it isn't there, writes the file and reads it back to check. It asks before replacing a file for the same route. If `MATRIX` holds other .hwr files, it offers to set them aside by renaming them to end in `.old` (`DATA.HWR.old`); nothing is deleted. **Save (route).hwr** is also there for copying it by hand.
 - **iPhone and iPad:** browsers there can't write to folders. **Save (route).hwr** opens the share sheet; choose Save to Files, the SD card, then `MATRIX`.
 
 Phones need a card reader with a full-size SD slot. Keep a dedicated FAT32 card (32 GB or smaller) for transfers, separate from chart cards.

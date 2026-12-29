@@ -175,6 +175,7 @@
                   </li></ol>
                 </li>
               </ol>
+              <p class="cg-warn"><b>Only one .hwr file in MATRIX.</b> With two or more, the unit may load the wrong grid or skip yours.</p>
               <p class="cg-rule">The file must be inside MATRIX and end in .hwr. It's named after your route, so change the route name to change it.</p>
               <ol class="cg-steps" id="cg-steps"></ol>
               <details class="cg-alt" id="cg-alt" hidden><summary>Or save the file and copy it yourself</summary><ol class="cg-steps" id="cg-alt-steps"></ol></details>
@@ -866,7 +867,7 @@
     card: [
       'Connect the SD card: card reader in the phone, or the card in the computer.',
       'Tap <b>Save to SD card</b> and choose the <b>card itself</b>, at its top level. Allow the page to save there.',
-      'The page puts <b><span class="fname"></span></b> in <b>MATRIX</b>, makes the folder if needed, and checks it saved.',
+      'The page puts <b><span class="fname"></span></b> in <b>MATRIX</b>, makes the folder if needed, and checks it saved. If other .hwr files are there, it offers to set them aside.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ],
     ios: [
@@ -874,7 +875,8 @@
       'Tap <b>Save <span class="fname"></span></b>, then <b>Save to Files</b>.',
       'Under <b>Locations</b>, tap the <b>SD card</b>.',
       'Tap <b>MATRIX</b> to open it. Not there? Tap the new-folder button and name it <b>MATRIX</b>.',
-      'Tap <b>Save</b>. If it asks, tap <b>Replace</b>.',
+      'Tap <b>Save</b>. If it asks, tap <b>Replace</b>, not Keep Both.',
+      '<b>Was another .hwr file already in MATRIX?</b> Open the Files app and move it out, so <b><span class="fname"></span></b> is the only one.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ],
     iosDownload: [
@@ -882,12 +884,14 @@
       'Tap <b>Save <span class="fname"></span></b>, then <b>Download</b>.',
       'Tap the downloads button in Safari\'s address bar, tap <b><span class="fname"></span></b>, then the share button and <b>Save to Files</b>.',
       'Under <b>Locations</b>, tap the <b>SD card</b>, then <b>MATRIX</b>. Not there? Tap the new-folder button and name it <b>MATRIX</b>.',
-      'Tap <b>Save</b>. If it asks, tap <b>Replace</b>.',
+      'Tap <b>Save</b>. If it asks, tap <b>Replace</b>, not Keep Both.',
+      '<b>Was another .hwr file already in MATRIX?</b> Open the Files app and move it out, so <b><span class="fname"></span></b> is the only one.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ],
     download: [
       'Tap <b>Save <span class="fname"></span></b>. It goes to your Downloads.',
       'Copy it from Downloads into the <b>MATRIX</b> folder at the top of the SD card. Make the folder if it isn\'t there.',
+      'Move any other .hwr files out of <b>MATRIX</b>, so <b><span class="fname"></span></b> is the only one.',
       'Put the card in the HELIX and choose <b>Upload Nav Data</b> when it asks.'
     ]
   };
@@ -917,10 +921,17 @@
       $('card-ask-no').onclick = () => done(false);
     });
   }
+  const list = a => a.slice(0, 4).join(', ') + (a.length > 4 ? ` and ${a.length - 4} more` : '');
   function ask(kind, info) {
+    if (kind === 'others') {
+      const many = info.others.length > 1;
+      return askOnPage(`MATRIX already has ${many ? `${info.others.length} other .hwr files` : 'another .hwr file'}: ${list(info.others)}. The unit may load only one. ` +
+        `Set ${many ? 'them' : 'it'} aside? ${many ? 'They stay' : 'It stays'} on the card, renamed to end in .old.` +
+        (info.file ? ` The ${info.file} already there will be replaced.` : ''), 'Set aside and save');
+    }
     if (kind === 'replace') {
       const when = info.when ? ` (saved ${new Date(info.when).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : '';
-      return askOnPage(`This card already has ${info.file} in MATRIX${when}. Replace it? To keep both, cancel and change the route name.`, 'Replace it');
+      return askOnPage(`This card already has ${info.file} in MATRIX${when}. Replace it?`, 'Replace it');
     }
     return askOnPage(`"${info.where}" looks like phone or computer storage, not the SD card. Make the MATRIX folder here anyway?`, 'Make it here');
   }
@@ -934,8 +945,9 @@
       if (r.cancelled) { cardStatus('Not saved. Nothing on the card was changed.'); return; }
       cardStatus(`Saved to ${r.path}${r.madeFolder ? ' (made the MATRIX folder)' : ''}${r.replaced ? ', replacing the old one' : ''}. ` +
         `Route "${state.routeName}", ${last.pts.length} waypoints. ` +
-        (r.others.length ? `MATRIX also has ${r.others.length} other .hwr file${r.others.length === 1 ? '' : 's'}: ${r.others.slice(0, 4).join(', ')}${r.others.length > 4 ? '…' : ''}. ` : '') +
-        'Put the card in the HELIX and choose Upload Nav Data.', 'ok');
+        (r.setAside.length ? `Set aside: ${list(r.setAside)}. ` : '') +
+        (r.stuck.length ? `Couldn't set aside ${list(r.stuck)}. Move ${r.stuck.length > 1 ? 'them' : 'it'} out of MATRIX before using the card, or the unit may load the wrong grid.`
+          : 'Put the card in the HELIX and choose Upload Nav Data.'), r.stuck.length ? 'err' : 'ok');
     } catch (e) {
       const why = e && e.name === 'NotAllowedError' ? "The page wasn't allowed to save there."
         : e && e.name === 'VerifyError' ? 'The card did not take the file correctly (is it locked or full?).'
@@ -959,7 +971,7 @@
       // Share sheet -> Save to Files lets them pick the card and the MATRIX folder.
       try {
         await navigator.share({ files: [new File([f.hwr], hwrName(), { type: 'application/octet-stream' })] });
-        cardStatus('If you chose the SD card and its MATRIX folder, the file is ready. Put the card in the HELIX and choose Upload Nav Data.', 'ok');
+        cardStatus('If you chose the SD card and its MATRIX folder, the file is saved. Check it is the only .hwr file in MATRIX, then put the card in the HELIX and choose Upload Nav Data.', 'ok');
       } catch (e) {
         if (e && e.name === 'AbortError') cardStatus('Not saved.');
         else { directDownload(hwrName(), f.hwr, 'application/octet-stream'); cardStatus(`Saved ${hwrName()} to Downloads. Follow the steps below to move it into MATRIX on the card.`, 'ok'); }
@@ -968,7 +980,7 @@
       return;
     }
     directDownload(hwrName(), f.hwr, 'application/octet-stream');
-    cardStatus(`Saved ${hwrName()}. Now put it in the MATRIX folder on the card, as shown below.`, 'ok');
+    cardStatus(`Saved ${hwrName()}. Now put it in the MATRIX folder on the card, as the only .hwr file there. Steps are below.`, 'ok');
     flashGuide();
   });
   $('save-gpx').addEventListener('click', async () => {
@@ -986,7 +998,7 @@
     if (!last.pts || !downloads) return;
     const f = files();
     const readme = `Search grid: ${state.routeName}\r\n${last.passes} passes, ${last.pts.length} waypoints, ${last.routes.length} route(s): ${last.routes.map(r => r.name).join(', ')}\r\n\r\n` +
-      `Humminbird HELIX and 1100 series: copy ${f.base}.hwr to the SD card, then import nav data on the unit.\r\n` +
+      `Humminbird HELIX and 1100 series: copy ${f.base}.hwr into the MATRIX folder on the SD card, as the only .hwr file there, then import nav data on the unit.\r\n` +
       `SOLIX, APEX, Garmin, Lowrance, Raymarine, Furuno: copy ${f.base}.gpx to the card and import it.\r\n`;
     const zip = U.makeZip([{ name: f.base + '.hwr', data: f.hwr }, { name: f.base + '.gpx', data: f.gpx }, { name: 'README.txt', data: readme }]);
     status('Waiting for you to confirm the save…');
